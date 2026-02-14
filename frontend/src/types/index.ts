@@ -1,0 +1,168 @@
+export interface University {
+  id: string;
+  name: string;
+  slug: string;
+  emailDomain: string;
+  viewAccess: 'UNIVERSITY_ONLY' | 'PUBLIC';
+  logoUrl?: string;
+  description?: string;
+  _count?: { majors: number; users: number };
+}
+
+export interface Major {
+  id: string;
+  name: string;
+  code: string;
+  universityId: string;
+  _count?: { semesters: number };
+}
+
+export interface Semester {
+  id: string;
+  name: string;
+  number: number;
+  majorId: string;
+  _count?: { subjects: number };
+}
+
+export interface Subject {
+  id: string;
+  name: string;
+  code: string;
+  semesterId: string;
+  topics?: Topic[];
+  _count?: { materials: number };
+  semester?: Semester & { major: Major & { university: University } };
+}
+
+export interface Topic {
+  id: string;
+  name: string;
+  subjectId: string;
+  _count?: { materials: number };
+}
+
+export interface User {
+  id: string;
+  email: string;
+  displayName: string;
+  role: 'STUDENT' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
+  isVerified: boolean;
+  isVerifiedUploader: boolean;
+  contributionScore: number;
+  avatarUrl?: string;
+  createdAt?: string;
+  university?: { id: string; name: string; slug: string };
+  _count?: { materials: number; upvotes: number };
+}
+
+export interface Material {
+  id: string;
+  title: string;
+  description?: string;
+  fileUrl: string;
+  fileSize: number;
+  fileType: string;
+  originalFileName: string;
+  subjectId: string;
+  uploaderId: string;
+  materialType: MaterialType;
+  currentVersion: number;
+  downloadCount: number;
+  upvoteCount: number;
+  isDeleted: boolean;
+  examYear?: number;
+  examType?: ExamType;
+  difficultyLevel?: DifficultyLevel;
+  isImportant: boolean;
+  chapters: string[];
+  createdAt: string;
+  updatedAt: string;
+  uploader: {
+    id: string;
+    email: string;
+    displayName: string;
+    contributionScore: number;
+    isVerifiedUploader: boolean;
+  };
+  versions?: MaterialVersion[];
+  topics?: { topicId: string; topic: Topic }[];
+  subject?: Subject;
+  hasUpvoted?: boolean;
+  _count?: { upvotes: number; downloads: number };
+}
+
+export interface MaterialVersion {
+  id: string;
+  materialId: string;
+  versionNumber: number;
+  fileUrl: string;
+  fileSize: number;
+  fileType: string;
+  originalFileName: string;
+  changeNote?: string;
+  uploadedById: string;
+  createdAt: string;
+}
+
+export interface ActivityLog {
+  id: string;
+  action: string;
+  userId: string;
+  materialId?: string;
+  metadata?: Record<string, any>;
+  createdAt: string;
+  user?: { id: string; email: string; displayName: string };
+  material?: { id: string; title: string };
+}
+
+export interface PaginatedResponse<T> {
+  materials: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export type MaterialType =
+  | 'LECTURE_NOTE'
+  | 'SLIDE'
+  | 'ASSIGNMENT'
+  | 'LAB_REPORT'
+  | 'QUESTION_PAPER'
+  | 'SOLUTION'
+  | 'REFERENCE'
+  | 'SYLLABUS'
+  | 'OTHER';
+
+export type ExamType = 'MIDTERM' | 'FINAL' | 'RETAKE' | 'QUIZ' | 'CLASS_TEST';
+
+export type DifficultyLevel = 'EASY' | 'MEDIUM' | 'HARD';
+
+export const MATERIAL_TYPE_LABELS: Record<MaterialType, string> = {
+  LECTURE_NOTE: 'Lecture Note',
+  SLIDE: 'Slide',
+  ASSIGNMENT: 'Assignment',
+  LAB_REPORT: 'Lab Report',
+  QUESTION_PAPER: 'Question Paper',
+  SOLUTION: 'Solution',
+  REFERENCE: 'Reference',
+  SYLLABUS: 'Syllabus',
+  OTHER: 'Other',
+};
+
+export const EXAM_TYPE_LABELS: Record<ExamType, string> = {
+  MIDTERM: 'Midterm',
+  FINAL: 'Final',
+  RETAKE: 'Retake',
+  QUIZ: 'Quiz',
+  CLASS_TEST: 'Class Test',
+};
+
+export const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
+  EASY: 'Easy',
+  MEDIUM: 'Medium',
+  HARD: 'Hard',
+};

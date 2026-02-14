@@ -1,0 +1,330 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── University ────────────────────────────────────────────────────────────────
+
+model University {
+  id              String   @id @default(uuid())
+  name            String   @unique
+  slug            String   @unique
+  emailDomain     String   @unique          // e.g. "bracu.ac.bd"
+  logoUrl         String?
+  viewAccess      ViewAccess @default(UNIVERSITY_ONLY) // who can view materials
+  description     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  majors          Major[]
+  users           User[]
+  activityLogs    ActivityLog[]
+
+  @@index([slug])
+  @@index([emailDomain])
+}
+
+enum ViewAccess {
+  UNIVERSITY_ONLY
+  PUBLIC
+}
+
+// ─── Major / Department ────────────────────────────────────────────────────────
+
+model Major {
+  id            String   @id @default(uuid())
+  name          String
+  code          String                       // e.g. "CSE", "EEE"
+  universityId  String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  university    University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  semesters     Semester[]
+
+  @@unique([universityId, code])
+  @@index([universityId])
+}
+
+// ─── Semester ──────────────────────────────────────────────────────────────────
+
+model Semester {
+  id        String   @id @default(uuid())
+  name      String                           // e.g. "Fall 2025", "Semester 3"
+  number    Int                              // ordinal for sorting
+  majorId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  major     Major    @relation(fields: [majorId], references: [id], onDelete: Cascade)
+  subjects  Subject[]
+
+  @@unique([majorId, number])
+  @@index([majorId])
+}
+
+// ─── Subject / Course ──────────────────────────────────────────────────────────
+
+model Subject {
+  id          String   @id @default(uuid())
+  name        String                         // e.g. "Data Structures"
+  code        String                         // e.g. "CSE220"
+  semesterId  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  semester    Semester  @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  materials   Material[]
+  topics      Topic[]
+
+  @@unique([semesterId, code])
+  @@index([semesterId])
+}
+
+// ─── Topic (for subject-level categorization) ──────────────────────────────────
+
+model Topic {
+  id         String   @id @default(uuid())
+  name       String
+  subjectId  String
+  createdAt  DateTime @default(now())
+
+  subject    Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  materials  MaterialTopic[]
+
+  @@unique([subjectId, name])
+  @@index([subjectId])
+}
+
+// ─── User ──────────────────────────────────────────────────────────────────────
+
+model User {
+  id                String   @id @default(uuid())
+  email             String   @unique
+  passwordHash      String
+  displayName       String
+  universityId      String
+  role              UserRole @default(STUDENT)
+  isVerified        Boolean  @default(false)
+  contributionScore Float    @default(0)
+  isVerifiedUploader Boolean @default(false)
+  avatarUrl         String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  university        University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  materials         Material[]
+  upvotes           Upvote[]
+  downloads         Download[]
+  activityLogs      ActivityLog[]
+  otpCodes          OtpCode[]
+
+  @@index([universityId])
+  @@index([email])
+  @@index([contributionScore(sort: Desc)])
+}
+
+enum UserRole {
+  STUDENT
+  MODERATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+// ─── OTP Verification ──────────────────────────────────────────────────────────
+
+model OtpCode {
+  id        String   @id @default(uuid())
+  userId    String
+  code      String
+  purpose   OtpPurpose
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([code])
+}
+
+enum OtpPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+// ─── Material ──────────────────────────────────────────────────────────────────
+
+model Material {
+  id              String         @id @default(uuid())
+  title           String
+  description     String?
+  fileUrl         String
+  fileSize        Int                          // bytes
+  fileType        String                       // mime type
+  originalFileName String
+  subjectId       String
+  uploaderId      String
+  materialType    MaterialType
+  currentVersion  Int            @default(1)
+  downloadCount   Int            @default(0)
+  upvoteCount     Int            @default(0)
+
+  // Soft-delete
+  isDeleted       Boolean        @default(false)
+  deletedAt       DateTime?
+  deletedById     String?
+
+  // Question paper specific
+  examYear        Int?
+  examType        ExamType?
+
+  // Tagging
+  difficultyLevel DifficultyLevel?
+  isImportant     Boolean        @default(false)
+  chapters        String[]                     // array of chapter tags
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  subject         Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  uploader        User           @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  versions        MaterialVersion[]
+  upvotes         Upvote[]
+  downloads       Download[]
+  topics          MaterialTopic[]
+  activityLogs    ActivityLog[]
+
+  @@index([subjectId, isDeleted])
+  @@index([uploaderId])
+  @@index([materialType, subjectId])
+  @@index([examYear, examType])
+  @@index([downloadCount(sort: Desc)])
+  @@index([upvoteCount(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+}
+
+enum MaterialType {
+  LECTURE_NOTE
+  SLIDE
+  ASSIGNMENT
+  LAB_REPORT
+  QUESTION_PAPER
+  SOLUTION
+  REFERENCE
+  SYLLABUS
+  OTHER
+}
+
+enum ExamType {
+  MIDTERM
+  FINAL
+  RETAKE
+  QUIZ
+  CLASS_TEST
+}
+
+enum DifficultyLevel {
+  EASY
+  MEDIUM
+  HARD
+}
+
+// ─── Material Version (for version control) ────────────────────────────────────
+
+model MaterialVersion {
+  id            String   @id @default(uuid())
+  materialId    String
+  versionNumber Int
+  fileUrl       String
+  fileSize      Int
+  fileType      String
+  originalFileName String
+  changeNote    String?
+  uploadedById  String
+  createdAt     DateTime @default(now())
+
+  material      Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([materialId, versionNumber])
+  @@index([materialId])
+}
+
+// ─── Material ↔ Topic (many-to-many) ───────────────────────────────────────────
+
+model MaterialTopic {
+  materialId String
+  topicId    String
+
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  topic      Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([materialId, topicId])
+}
+
+// ─── Upvote ────────────────────────────────────────────────────────────────────
+
+model Upvote {
+  id         String   @id @default(uuid())
+  userId     String
+  materialId String
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, materialId])
+  @@index([materialId])
+}
+
+// ─── Download (tracking) ───────────────────────────────────────────────────────
+
+model Download {
+  id         String   @id @default(uuid())
+  userId     String?                          // null for anonymous downloads
+  materialId String
+  createdAt  DateTime @default(now())
+
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@index([materialId])
+  @@index([userId])
+}
+
+// ─── Activity Log (full audit trail) ───────────────────────────────────────────
+
+model ActivityLog {
+  id            String       @id @default(uuid())
+  action        LogAction
+  userId        String
+  universityId  String
+  materialId    String?
+  metadata      Json?                        // flexible extra data
+  createdAt     DateTime     @default(now())
+
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  university    University   @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  material      Material?    @relation(fields: [materialId], references: [id], onDelete: SetNull)
+
+  @@index([universityId, createdAt(sort: Desc)])
+  @@index([userId])
+  @@index([materialId])
+}
+
+enum LogAction {
+  UPLOAD
+  UPDATE
+  SOFT_DELETE
+  RESTORE
+  PERMANENT_DELETE
+  DOWNLOAD
+  UPVOTE
+  REMOVE_UPVOTE
+  VERSION_CREATE
+  PROFILE_UPDATE
+}

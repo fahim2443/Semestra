@@ -1,0 +1,24 @@
+import type { Metadata } from 'next';
+import './globals.css';
+import { AuthProvider } from '@/lib/auth';
+import Navbar from '@/components/layout/Navbar';
+
+export const metadata: Metadata = {
+  title: 'Semestra - Academic Material Sharing Platform',
+  description: 'Share and discover academic materials organized by university, major, semester, and subject.',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body className="min-h-screen bg-white">
+        <AuthProvider>
+          <Navbar />
+          <main className="mx-auto max-w-7xl px-4 sm:px-6 py-6">
+            {children}
+          </main>
+        </AuthProvider>
+      </body>
+    </html>
+  );
+}
