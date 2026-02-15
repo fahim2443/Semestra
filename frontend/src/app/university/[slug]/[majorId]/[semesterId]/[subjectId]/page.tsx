@@ -11,6 +11,7 @@ import {
   Upload, FileQuestion, SortAsc, Filter, Search,
 } from 'lucide-react';
 import { MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, MaterialType, ExamType } from '@/types';
+import { canContributeToUniversity } from '@/lib/permissions';
 
 type SortOption = 'createdAt' | 'downloads' | 'upvotes' | 'examRelevance';
 
@@ -73,6 +74,7 @@ export default function SubjectPage() {
   if (!subject) return <div className="text-center py-20 text-gray-500">Subject not found</div>;
 
   const uni = subject.semester?.major?.university;
+  const userCanUpload = uni ? canContributeToUniversity(user, uni.id) : false;
 
   return (
     <div className="space-y-6">
@@ -88,7 +90,7 @@ export default function SubjectPage() {
           <h1 className="text-3xl font-bold text-gray-900">{subject.name}</h1>
           <p className="text-gray-400 mt-0.5">{subject.code} · {subject._count?.materials || 0} materials</p>
         </div>
-        {user?.isVerified && (
+        {userCanUpload && (
           <button onClick={() => setShowUpload(true)} className="btn-primary gap-1.5">
             <Upload className="h-4 w-4" />
             Upload

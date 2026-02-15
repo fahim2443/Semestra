@@ -1,20 +1,60 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, CheckCircle, AlertTriangle, ArrowRight, Building2 } from 'lucide-react';
+import { api } from '@/lib/api';
 
-export default function RegisterPage() {
+function RegisterForm() {
   const router = useRouter();
-  const { register } = useAuth();
+  const searchParams = useSearchParams();
+  const { register, loginWithGoogle } = useAuth();
   const [displayName, setDisplayName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(searchParams.get('email') || '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  // Domain check state
+  const [domainStatus, setDomainStatus] = useState<
+    'idle' | 'checking' | 'exists' | 'not-found'
+  >('idle');
+  const [domainUniversity, setDomainUniversity] = useState<{ name: string; slug: string } | null>(null);
+  const [currentDomain, setCurrentDomain] = useState('');
+
+  const checkDomain = useCallback(async (domain: string) => {
+    if (!domain || domain.length < 3 || !domain.includes('.')) return;
+    setDomainStatus('checking');
+    try {
+      const result = await api.auth.checkDomain(domain);
+      if (result.exists && result.university) {
+        setDomainStatus('exists');
+        setDomainUniversity(result.university);
+      } else {
+        setDomainStatus('not-found');
+        setDomainUniversity(null);
+      }
+    } catch {
+      setDomainStatus('idle');
+    }
+  }, []);
+
+  // Debounced domain check on email change
+  useEffect(() => {
+    const domain = email.split('@')[1]?.toLowerCase();
+    if (domain && domain !== currentDomain) {
+      setCurrentDomain(domain);
+      const timer = setTimeout(() => checkDomain(domain), 500);
+      return () => clearTimeout(timer);
+    } else if (!domain) {
+      setDomainStatus('idle');
+      setCurrentDomain('');
+    }
+  }, [email, currentDomain, checkDomain]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,16 +67,34 @@ export default function RegisterPage() {
       return;
     }
 
+    // If domain has no group, redirect to create-group page
+    if (domainStatus === 'not-found') {
+      router.push(`/auth/create-group?email=${encodeURIComponent(email)}&name=${encodeURIComponent(displayName)}`);
+      return;
+    }
+
     setLoading(true);
     setError('');
 
     try {
-      const userId = await register(email, password, displayName);
-      router.push(`/auth/verify?userId=${userId}&email=${encodeURIComponent(email)}`);
+      await register(email, password, displayName);
+      // Supabase sends a verification email automatically
+      router.push(`/auth/verify?email=${encodeURIComponent(email)}`);
     } catch (err: any) {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleSignup = async () => {
+    setGoogleLoading(true);
+    setError('');
+    try {
+      await loginWithGoogle();
+    } catch (err: any) {
+      setError(err.message);
+      setGoogleLoading(false);
     }
   };
 
@@ -49,6 +107,34 @@ export default function RegisterPage() {
             Semestra
           </Link>
           <p className="text-gray-500 mt-2">Create your account</p>
+        </div>
+
+        {/* Google OAuth */}
+        <button
+          onClick={handleGoogleSignup}
+          disabled={googleLoading}
+          className="w-full flex items-center justify-center gap-2.5 rounded-xl border-2 border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-colors disabled:opacity-50"
+        >
+          {googleLoading ? (
+            <span className="h-4 w-4 rounded-full border-2 border-gray-300 border-t-gray-600 animate-spin" />
+          ) : (
+            <svg className="h-5 w-5" viewBox="0 0 24 24">
+              <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
+              <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+              <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+              <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+            </svg>
+          )}
+          {googleLoading ? 'Redirecting...' : 'Continue with Google'}
+        </button>
+
+        <div className="relative my-6">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-gray-200" />
+          </div>
+          <div className="relative flex justify-center text-sm">
+            <span className="bg-white px-3 text-gray-400">or sign up with email</span>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -82,7 +168,50 @@ export default function RegisterPage() {
               onChange={(e) => setEmail(e.target.value)}
               required
             />
-            <p className="text-xs text-gray-400 mt-1">Must be a registered university email domain</p>
+
+            {/* Domain status indicators */}
+            {domainStatus === 'checking' && (
+              <p className="text-xs text-gray-400 mt-1.5 flex items-center gap-1">
+                <span className="h-3 w-3 rounded-full border-2 border-gray-300 border-t-brand-500 animate-spin" />
+                Checking university domain...
+              </p>
+            )}
+
+            {domainStatus === 'exists' && domainUniversity && (
+              <div className="mt-2 rounded-lg bg-green-50 border border-green-200 p-3">
+                <div className="flex items-start gap-2">
+                  <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium text-green-800">
+                      {domainUniversity.name} group found!
+                    </p>
+                    <p className="text-xs text-green-600 mt-0.5">
+                      You&apos;ll be added to this university group.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {domainStatus === 'not-found' && currentDomain && (
+              <div className="mt-2 rounded-lg bg-amber-50 border border-amber-200 p-3">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium text-amber-800">
+                      No group for <span className="font-bold">@{currentDomain}</span>
+                    </p>
+                    <p className="text-xs text-amber-600 mt-0.5">
+                      Fill in your details below and you&apos;ll be redirected to create a new university group.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {domainStatus === 'idle' && (
+              <p className="text-xs text-gray-400 mt-1">Enter your university email to detect your group</p>
+            )}
           </div>
 
           <div>
@@ -114,9 +243,25 @@ export default function RegisterPage() {
             />
           </div>
 
-          <button type="submit" disabled={loading} className="btn-primary w-full">
-            {loading ? 'Creating account...' : 'Create Account'}
-          </button>
+          {domainStatus === 'exists' && (
+            <button type="submit" disabled={loading} className="btn-primary w-full">
+              {loading ? 'Creating account...' : 'Create Account'}
+            </button>
+          )}
+
+          {domainStatus === 'not-found' && (
+            <button type="submit" className="w-full flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-600 transition-colors">
+              <Building2 className="h-4 w-4" />
+              Create University Group
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
+
+          {(domainStatus === 'idle' || domainStatus === 'checking') && (
+            <button type="submit" disabled={loading || domainStatus === 'checking'} className="btn-primary w-full">
+              {loading ? 'Creating account...' : 'Create Account'}
+            </button>
+          )}
         </form>
 
         <p className="text-center text-sm text-gray-500 mt-6">
@@ -127,5 +272,13 @@ export default function RegisterPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-[70vh] items-center justify-center"><div className="h-8 w-8 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" /></div>}>
+      <RegisterForm />
+    </Suspense>
   );
 }

@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { api } from '@/lib/api';
 import MaterialCard from '@/components/material/MaterialCard';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { Search, SlidersHorizontal, X, Building2, Users, BookOpen, TrendingUp } from 'lucide-react';
 import { MATERIAL_TYPE_LABELS, DIFFICULTY_LABELS } from '@/types';
 
-export default function SearchPage() {
+function SearchContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const initialQ = searchParams.get('q') || '';
@@ -21,6 +22,20 @@ export default function SearchPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
+  const [universities, setUniversities] = useState<any[]>([]);
+  const [loadingUnis, setLoadingUnis] = useState(true);
+
+  // Load trending universities on mount
+  useEffect(() => {
+    api.universities.list()
+      .then((unis) => {
+        // Sort by member count descending for "trending" effect
+        const sorted = [...unis].sort((a: any, b: any) => (b._count?.users || 0) - (a._count?.users || 0));
+        setUniversities(sorted);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingUnis(false));
+  }, []);
 
   const doSearch = useCallback(async (p = 1) => {
     if (!keyword.trim()) return;
@@ -133,8 +148,80 @@ export default function SearchPage() {
       ) : keyword.trim() ? (
         <div className="text-center py-20 text-gray-400">No materials match your search.</div>
       ) : (
-        <div className="text-center py-20 text-gray-400">Enter a keyword to search materials across all universities.</div>
+        <div className="space-y-6">
+          {/* Trending Universities */}
+          <div>
+            <div className="flex items-center gap-2 mb-4">
+              <TrendingUp className="h-5 w-5 text-brand-600" />
+              <h2 className="text-lg font-semibold text-gray-900">Trending Universities</h2>
+            </div>
+
+            {loadingUnis ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="h-36 bg-surface-100 rounded-xl animate-pulse" />
+                ))}
+              </div>
+            ) : universities.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {universities.map((uni: any) => (
+                  <Link
+                    key={uni.id}
+                    href={`/university/${uni.slug}`}
+                    className="group rounded-xl border-2 border-gray-100 bg-white p-5 hover:border-brand-200 hover:shadow-md transition-all"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-brand-50 flex items-center justify-center flex-shrink-0">
+                        <Building2 className="h-5 w-5 text-brand-600" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-semibold text-gray-900 group-hover:text-brand-700 transition-colors truncate">
+                          {uni.name}
+                        </h3>
+                        <p className="text-xs text-gray-400 mt-0.5">@{uni.emailDomain}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4 mt-4 text-sm text-gray-500">
+                      <span className="flex items-center gap-1">
+                        <Users className="h-3.5 w-3.5" />
+                        {uni._count?.users || 0} members
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <BookOpen className="h-3.5 w-3.5" />
+                        {uni._count?.majors || 0} majors
+                      </span>
+                    </div>
+                    <span className={`inline-block mt-3 text-xs font-medium px-2 py-0.5 rounded-full ${
+                      uni.viewAccess === 'PUBLIC'
+                        ? 'text-green-700 bg-green-50'
+                        : 'text-amber-700 bg-amber-50'
+                    }`}>
+                      {uni.viewAccess === 'PUBLIC' ? 'Public' : 'Private'}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 text-gray-400">
+                <Building2 className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <p>No universities yet. Be the first to create one!</p>
+              </div>
+            )}
+          </div>
+
+          <p className="text-center text-sm text-gray-400 pt-4">
+            Use the search bar above to find materials across all universities
+          </p>
+        </div>
       )}
     </div>
+  );
+}
+
+export default function SearchPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><div className="h-8 w-8 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" /></div>}>
+      <SearchContent />
+    </Suspense>
   );
 }

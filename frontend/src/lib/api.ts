@@ -1,7 +1,16 @@
+import { createSupabaseClient } from './supabase';
+
 const API_BASE = '/api';
 
-async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('semestra_token') : null;
+async function request<T>(url: string, options: RequestInit = {}, accessToken?: string): Promise<T> {
+  let token = accessToken;
+
+  // If no token provided, get it from Supabase session
+  if (!token && typeof window !== 'undefined') {
+    const supabase = createSupabaseClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    token = session?.access_token || undefined;
+  }
 
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
@@ -23,42 +32,42 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const error = await res.json().catch(() => ({ error: 'Request failed' }));
-    throw new Error(error.error || `HTTP ${res.status}`);
+    const err: any = new Error(error.message || error.error || `HTTP ${res.status}`);
+    err.code = error.error || null;
+    throw err;
   }
 
   return res.json();
 }
 
 export const api = {
-  // Auth
+  // Auth (mostly handled by Supabase now, backend only has check-domain and profile)
   auth: {
-    register: (data: { email: string; password: string; displayName: string }) =>
-      request<{ message: string; userId: string }>('/auth/register', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
-    login: (data: { email: string; password: string }) =>
-      request<{ token: string; user: any }>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
-    verifyEmail: (data: { userId: string; code: string }) =>
-      request<{ message: string }>('/auth/verify-email', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
-    resendOtp: (email: string) =>
-      request<{ message: string }>('/auth/resend-otp', {
-        method: 'POST',
-        body: JSON.stringify({ email }),
-      }),
-    getProfile: () => request<any>('/auth/profile'),
+    getProfile: (accessToken?: string) => request<any>('/auth/profile', {}, accessToken),
+    checkDomain: (domain: string) =>
+      request<{ exists: boolean; university: { name: string; slug: string; viewAccess: string } | null; domain: string }>(
+        `/auth/check-domain?domain=${encodeURIComponent(domain)}`
+      ),
   },
 
   // Universities
   universities: {
     list: () => request<any[]>('/universities'),
     getBySlug: (slug: string) => request<any>(`/universities/${slug}`),
+    createGroup: (data: { universityName: string; emailDomain: string; viewAccess?: 'PUBLIC' | 'UNIVERSITY_ONLY' }) =>
+      request<{ message: string; university: { id: string; name: string; slug: string } }>(
+        '/universities/create-group',
+        { method: 'POST', body: JSON.stringify(data) }
+      ),
+    voteDelete: (universityId: string) =>
+      request<{ message: string; deleted: boolean; voteCount: number; requiredVotes: number }>(
+        `/universities/${universityId}/vote-delete`,
+        { method: 'POST' }
+      ),
+    getDeleteVoteStatus: (universityId: string) =>
+      request<{ voteCount: number; requiredVotes: number; hasVoted: boolean }>(
+        `/universities/${universityId}/vote-delete`
+      ),
   },
 
   // Structure
@@ -75,6 +84,12 @@ export const api = {
       request<any>('/structure/semesters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
     createSubject: (data: { semesterId: string; name: string; code: string }) =>
       request<any>('/structure/subjects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+    deleteMajor: (majorId: string) =>
+      request<any>(`/structure/majors/${majorId}`, { method: 'DELETE' }),
+    deleteSemester: (semesterId: string) =>
+      request<any>(`/structure/semesters/${semesterId}`, { method: 'DELETE' }),
+    deleteSubject: (subjectId: string) =>
+      request<any>(`/structure/subjects/${subjectId}`, { method: 'DELETE' }),
   },
 
   // Materials

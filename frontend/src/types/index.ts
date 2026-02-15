@@ -46,7 +46,7 @@ export interface User {
   id: string;
   email: string;
   displayName: string;
-  role: 'STUDENT' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
+  role: 'STUDENT' | 'CLASS_REP' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
   isVerified: boolean;
   isVerifiedUploader: boolean;
   contributionScore: number;

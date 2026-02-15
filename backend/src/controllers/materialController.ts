@@ -151,10 +151,10 @@ export const materialController = {
       throw new AppError('Material not found', 404);
     }
 
-    // Only uploader, moderator, or admin can update
+    // Only uploader, CLASS_REP, ADMIN, or SUPER_ADMIN can update
     if (
       existing.uploaderId !== req.user!.userId &&
-      !['MODERATOR', 'ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)
+      !['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)
     ) {
       throw new AppError('You can only update your own materials', 403);
     }
@@ -268,12 +268,11 @@ export const materialController = {
       throw new AppError('Material not found', 404);
     }
 
-    // Only uploader, moderator, or admin can soft delete
+    // Only CLASS_REP, ADMIN, or SUPER_ADMIN can soft delete
     if (
-      existing.uploaderId !== req.user!.userId &&
-      !['MODERATOR', 'ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)
+      !['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)
     ) {
-      throw new AppError('Insufficient permissions', 403);
+      throw new AppError('Only Class Representatives or Admins can delete materials', 403);
     }
 
     await prisma.material.update({
@@ -318,10 +317,9 @@ export const materialController = {
     }
 
     if (
-      existing.uploaderId !== req.user!.userId &&
-      !['MODERATOR', 'ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)
+      !['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)
     ) {
-      throw new AppError('Insufficient permissions', 403);
+      throw new AppError('Only Class Representatives or Admins can restore materials', 403);
     }
 
     await prisma.material.update({

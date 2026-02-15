@@ -1,6 +1,9 @@
 import { Request, Response } from 'express';
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
+import { activityService } from '../services/activityService';
+
+const ROLES_THAT_CAN_DELETE = ['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'];
 
 const getStringParam = (value: string | string[] | undefined): string => {
   if (Array.isArray(value)) return value[0];
@@ -180,5 +183,101 @@ export const structureController = {
     });
 
     res.json(hierarchy);
+  },
+
+  // ─── Delete Major ────────────────────────────────────────────────
+
+  async deleteMajor(req: Request, res: Response): Promise<void> {
+    const majorId = getStringParam(req.params.majorId);
+
+    const major = await prisma.major.findUnique({
+      where: { id: majorId },
+      select: { id: true, universityId: true, name: true },
+    });
+    if (!major) throw new AppError('Major not found', 404);
+
+    // Only CLASS_REP / ADMIN / SUPER_ADMIN can delete
+    if (!ROLES_THAT_CAN_DELETE.includes(req.user!.role)) {
+      throw new AppError('Only Class Representatives or Admins can delete', 403);
+    }
+
+    // Must belong to same university
+    if (req.user!.universityId !== major.universityId && req.user!.role !== 'SUPER_ADMIN') {
+      throw new AppError('You can only delete within your own university', 403);
+    }
+
+    await prisma.major.delete({ where: { id: majorId } });
+
+    await activityService.log({
+      action: 'DELETE_MAJOR',
+      userId: req.user!.userId,
+      universityId: major.universityId,
+      metadata: { majorName: major.name },
+    });
+
+    res.json({ message: 'Major deleted' });
+  },
+
+  // ─── Delete Semester ─────────────────────────────────────────────
+
+  async deleteSemester(req: Request, res: Response): Promise<void> {
+    const semesterId = getStringParam(req.params.semesterId);
+
+    const semester = await prisma.semester.findUnique({
+      where: { id: semesterId },
+      include: { major: { select: { universityId: true } } },
+    });
+    if (!semester) throw new AppError('Semester not found', 404);
+
+    if (!ROLES_THAT_CAN_DELETE.includes(req.user!.role)) {
+      throw new AppError('Only Class Representatives or Admins can delete', 403);
+    }
+
+    if (req.user!.universityId !== semester.major.universityId && req.user!.role !== 'SUPER_ADMIN') {
+      throw new AppError('You can only delete within your own university', 403);
+    }
+
+    await prisma.semester.delete({ where: { id: semesterId } });
+
+    await activityService.log({
+      action: 'DELETE_SEMESTER',
+      userId: req.user!.userId,
+      universityId: semester.major.universityId,
+      metadata: { semesterName: semester.name },
+    });
+
+    res.json({ message: 'Semester deleted' });
+  },
+
+  // ─── Delete Subject ──────────────────────────────────────────────
+
+  async deleteSubject(req: Request, res: Response): Promise<void> {
+    const subjectId = getStringParam(req.params.subjectId);
+
+    const subject = await prisma.subject.findUnique({
+      where: { id: subjectId },
+      include: { semester: { include: { major: { select: { universityId: true } } } } },
+    });
+    if (!subject) throw new AppError('Subject not found', 404);
+
+    if (!ROLES_THAT_CAN_DELETE.includes(req.user!.role)) {
+      throw new AppError('Only Class Representatives or Admins can delete', 403);
+    }
+
+    const universityId = subject.semester.major.universityId;
+    if (req.user!.universityId !== universityId && req.user!.role !== 'SUPER_ADMIN') {
+      throw new AppError('You can only delete within your own university', 403);
+    }
+
+    await prisma.subject.delete({ where: { id: subjectId } });
+
+    await activityService.log({
+      action: 'DELETE_SUBJECT',
+      userId: req.user!.userId,
+      universityId,
+      metadata: { subjectName: subject.name },
+    });
+
+    res.json({ message: 'Subject deleted' });
   },
 };

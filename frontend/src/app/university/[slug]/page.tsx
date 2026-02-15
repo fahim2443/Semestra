@@ -6,22 +6,33 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
-import { FolderTree, BookOpen, Trophy, Plus, X } from 'lucide-react';
+import { FolderTree, BookOpen, Trophy, Plus, X, Lock, Trash2 } from 'lucide-react';
+import { canContributeToUniversity, canDelete } from '@/lib/permissions';
 
 export default function UniversityPage() {
   const { slug } = useParams<{ slug: string }>();
   const { user } = useAuth();
   const [university, setUniversity] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [accessDenied, setAccessDenied] = useState(false);
   const [showAddMajor, setShowAddMajor] = useState(false);
   const [majorName, setMajorName] = useState('');
   const [majorCode, setMajorCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  const userCanContribute = university ? canContributeToUniversity(user, university.id) : false;
+  const userCanDelete = canDelete(user) && (user?.university?.id === university?.id || user?.role === 'SUPER_ADMIN');
 
   const fetchUniversity = () => {
     api.universities.getBySlug(slug)
       .then(setUniversity)
-      .catch(console.error)
+      .catch((err) => {
+        if (err.message?.includes('Authentication required') || err.message?.includes('Access restricted')) {
+          setAccessDenied(true);
+        }
+        console.error(err);
+      })
       .finally(() => setLoading(false));
   };
 
@@ -48,6 +59,19 @@ export default function UniversityPage() {
     }
   };
 
+  const handleDeleteMajor = async (majorId: string, majorName: string) => {
+    if (!confirm(`Delete "${majorName}" and all its semesters, subjects, and materials?`)) return;
+    setDeleting(majorId);
+    try {
+      await api.structure.deleteMajor(majorId);
+      fetchUniversity();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete major');
+    } finally {
+      setDeleting(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -60,6 +84,26 @@ export default function UniversityPage() {
   }
 
   if (!university) {
+    if (accessDenied) {
+      return (
+        <div className="text-center py-20">
+          <Lock className="h-12 w-12 text-gray-300 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-gray-900 mb-2">Restricted Access</h2>
+          <p className="text-gray-500 mb-4">
+            This university is only accessible to its students.
+          </p>
+          {!user ? (
+            <Link href="/auth/login" className="btn-primary">
+              Log in with your university email
+            </Link>
+          ) : (
+            <p className="text-sm text-gray-400">
+              Your account is not associated with this university.
+            </p>
+          )}
+        </div>
+      );
+    }
     return <div className="text-center py-20 text-gray-500">University not found</div>;
   }
 
@@ -89,7 +133,7 @@ export default function UniversityPage() {
           <FolderTree className="h-5 w-5 text-brand-500" />
           Departments / Majors
         </h2>
-        {user && (
+        {userCanContribute && (
           <button onClick={() => setShowAddMajor(!showAddMajor)} className="btn-secondary gap-1.5 text-sm">
             {showAddMajor ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
             {showAddMajor ? 'Cancel' : 'Add Major'}
@@ -131,30 +175,38 @@ export default function UniversityPage() {
       {university.majors.length === 0 && !showAddMajor ? (
         <div className="card text-center py-12">
           <p className="text-gray-500">No majors set up yet.</p>
-          {user && <p className="text-sm text-gray-400 mt-1">Click &quot;Add Major&quot; to create one.</p>}
+          {userCanContribute && <p className="text-sm text-gray-400 mt-1">Click &quot;Add Major&quot; to create one.</p>}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {university.majors.map((major: any) => (
-            <Link
-              key={major.id}
-              href={`/university/${slug}/${major.id}`}
-              className="card group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600 font-bold text-sm">
-                  {major.code}
+            <div key={major.id} className="card group relative">
+              <Link href={`/university/${slug}/${major.id}`} className="block">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600 font-bold text-sm">
+                    {major.code}
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-gray-900 group-hover:text-brand-600 transition-colors">
+                      {major.name}
+                    </h3>
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      {major._count?.semesters || 0} semesters
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 group-hover:text-brand-600 transition-colors">
-                    {major.name}
-                  </h3>
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    {major._count?.semesters || 0} semesters
-                  </p>
-                </div>
-              </div>
-            </Link>
+              </Link>
+              {userCanDelete && (
+                <button
+                  onClick={() => handleDeleteMajor(major.id, major.name)}
+                  disabled={deleting === major.id}
+                  className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                  title="Delete major"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           ))}
         </div>
       )}

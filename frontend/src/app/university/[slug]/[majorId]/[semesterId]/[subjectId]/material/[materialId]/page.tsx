@@ -97,9 +97,43 @@ export default function MaterialDetailPage() {
   const sub = material.subject;
   const uni = sub?.semester?.major?.university;
   const canDelete = user && (
-    user.id === material.uploaderId ||
-    ['MODERATOR', 'ADMIN', 'SUPER_ADMIN'].includes(user.role)
+    ['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'].includes(user.role)
   );
+  const isVerified = user?.isVerified;
+
+  // Unverified users can see material metadata but not access content
+  if (user && !isVerified) {
+    return (
+      <div className="space-y-6">
+        <Breadcrumb items={[
+          { label: uni?.name || '', href: `/university/${slug}` },
+          { label: sub?.semester?.major?.name || '', href: `/university/${slug}/${majorId}` },
+          { label: sub?.semester?.name || '', href: `/university/${slug}/${majorId}/${semesterId}` },
+          { label: sub?.name || '', href: `/university/${slug}/${majorId}/${semesterId}/${subjectId}` },
+          { label: material.title },
+        ]} />
+        <div className="card text-center py-16">
+          <EyeOff className="h-12 w-12 text-gray-300 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-gray-900 mb-2">{material.title}</h2>
+          <p className="text-gray-500 mb-1">
+            {MATERIAL_TYPE_LABELS[material.materialType as keyof typeof MATERIAL_TYPE_LABELS]}
+            {material.examType && material.examYear && ` · ${EXAM_TYPE_LABELS[material.examType as keyof typeof EXAM_TYPE_LABELS]} ${material.examYear}`}
+          </p>
+          <p className="text-sm text-gray-400 mb-6">by {material.uploader?.displayName}</p>
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 max-w-md mx-auto">
+            <p className="text-amber-800 font-medium">Verify your email to access materials</p>
+            <p className="text-amber-600 text-sm mt-1">You can browse the university structure, but downloading, viewing, and upvoting materials requires email verification.</p>
+            <a
+              href={`/auth/verify?userId=${user.id}&email=${encodeURIComponent(user.email)}`}
+              className="btn-primary mt-4 inline-block"
+            >
+              Verify Email
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

@@ -10,7 +10,12 @@ type LogAction =
   | 'UPVOTE'
   | 'REMOVE_UPVOTE'
   | 'VERSION_CREATE'
-  | 'PROFILE_UPDATE';
+  | 'PROFILE_UPDATE'
+  | 'DELETE_MAJOR'
+  | 'DELETE_SEMESTER'
+  | 'DELETE_SUBJECT'
+  | 'DELETE_UNIVERSITY_VOTE'
+  | 'DELETE_UNIVERSITY';
 
 export const activityService = {
   async log(params: {

@@ -242,14 +242,14 @@ function Dashboard() {
 
       {/* Quick Actions */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Link href={`/university/${user.university.slug}`} className="card group hover:border-brand-300 transition-colors">
+        <Link href="/universities" className="card group hover:border-brand-300 transition-colors">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-lg bg-brand-50 flex items-center justify-center">
               <FolderTree className="h-5 w-5 text-brand-600" />
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900 group-hover:text-brand-600">Browse Subjects</h3>
-              <p className="text-xs text-gray-500">Explore your university&apos;s materials</p>
+              <h3 className="font-semibold text-gray-900 group-hover:text-brand-600">Explore Other Universities</h3>
+              <p className="text-xs text-gray-500">Visit other university groups</p>
             </div>
           </div>
         </Link>

@@ -7,10 +7,7 @@ const router = Router();
 // Wrap async handlers
 const wrap = (fn: Function) => (req: any, res: any, next: any) => fn(req, res, next).catch(next);
 
-router.post('/register', wrap(authController.register));
-router.post('/login', wrap(authController.login));
-router.post('/verify-email', wrap(authController.verifyEmail));
-router.post('/resend-otp', wrap(authController.resendOtp));
+router.get('/check-domain', wrap(authController.checkDomain));
 router.get('/profile', authenticate, wrap(authController.getProfile));
 
 export default router;

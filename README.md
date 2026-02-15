@@ -1,70 +1,87 @@
 # Semestra
 
-A comprehensive, scalable web-based academic material sharing platform for universities.
+A comprehensive, scalable web-based academic material sharing platform for universities. Students can share lecture notes, question papers, slides, and other study materials within their university community with role-based access control.
 
 ## Features
 
 ### Core Functionality
-- **Multi-University Support** - Complete data isolation per university with configurable view access (public/registered/university-only)
-- **Hierarchical Structure** - University → Major → Semester → Subject → Materials
-- **OTP-Based Authentication** - Email verification with university domain auto-detection
-- **Material Management** - Upload, version control, soft-delete with restore capability
+- **Multi-University Support** — Complete data isolation per university with configurable view access (Public or University-Only)
+- **Hierarchical Structure** — University → Major → Semester → Subject → Topic → Materials
+- **Supabase Authentication** — Email/password signup with email verification + Google OAuth, auto-detects university from email domain
+- **University Group Creation** — Users with a university email can create their university group if it doesn't exist yet
+- **Material Management** — Upload with PDF preview, version control, soft-delete with restore
+- **GitHub Push** — Push materials to a connected GitHub repository
+
+### Role-Based Access Control
+| Role | Capabilities |
+|------|-------------|
+| **Gmail User** | View-only access; can download from public university groups |
+| **Verified Student** | Upload materials, create majors/semesters/subjects/topics within their university — no delete |
+| **Class Representative** | Everything a student can do + delete any files and folders. University group deletion requires 5 verified student votes |
+| **Admin** | Full control over their university |
+| **Super Admin** | Full control across all universities |
 
 ### Contribution System
-- **Weighted Scoring Algorithm** - Score = (uploads × 10) + (upvotes × 2) + (downloads × 0.5) + (tag completeness bonus)
-- **Verified Uploader Badge** - Awarded at contribution score ≥ 50
-- **Per-University Leaderboard** - Top contributors ranked by score
+- **Weighted Scoring** — `(uploads × 10) + (upvotes × 2) + (downloads × 0.5) + (tag completeness bonus)`
+- **Verified Uploader Badge** — Awarded at contribution score ≥ 50
+- **Per-University Leaderboard** — Top contributors ranked by score with activity logs
 
 ### Material Features
-- **Multiple Types** - Notes, Slides, Assignments, Question Papers, Lab Manuals, Syllabus, Books, Other
-- **Question Papers Section** - Last 5 years grouped by year with exam type (Quiz/Midterm/Final)
-- **Rich Metadata** - Chapters/tags, difficulty level, topic associations, exam relevance marking
-- **Upvotes & Downloads** - Community engagement tracking
+- **Multiple Types** — Lecture Notes, Slides, Assignments, Lab Reports, Question Papers, Solutions, References, Syllabus, Other
+- **Question Papers** — Last 5 years grouped by year with exam type (Quiz / Midterm / Final / Retake / Class Test)
+- **Rich Metadata** — Chapters/tags, difficulty level (Easy/Medium/Hard), topic associations, exam relevance
+- **Upvotes & Downloads** — Community engagement tracking with activity audit trail
 
 ### Search & Discovery
-- **Full-Text Search** - Keyword search across titles, descriptions, chapters
-- **Multi-Criteria Filtering** - By material type, difficulty, exam type, topic
-- **Flexible Sorting** - Most recent, most downloaded, most upvoted, exam relevance
+- **Full-Text Search** — Keyword search across titles, descriptions, chapters
+- **Trending Universities** — Popular university groups surfaced on the search page
+- **Multi-Criteria Filtering** — By material type, difficulty, exam type, topic
+- **Flexible Sorting** — Most recent, most downloaded, most upvoted, exam relevance
 
 ## Tech Stack
 
-### Backend
-- **Runtime**: Node.js + TypeScript
-- **Framework**: Express.js
-- **Database**: PostgreSQL + Prisma ORM
-- **Auth**: JWT + bcryptjs + nodemailer (OTP)
-- **File Upload**: Multer (disk storage, 50MB max)
-- **Security**: Helmet, express-rate-limit, CORS
-
-### Frontend
-- **Framework**: Next.js 14 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS
-- **Icons**: Lucide React
+| Layer | Technology |
+|-------|-----------|
+| **Backend** | Node.js + TypeScript, Express.js |
+| **Database** | PostgreSQL (Supabase) + Prisma ORM v5 |
+| **Auth** | Supabase Auth (email/password + Google OAuth + email verification) |
+| **File Upload** | Multer (disk storage, 50 MB max) |
+| **Security** | Helmet, express-rate-limit, CORS, Zod validation |
+| **Frontend** | Next.js 14 (App Router) + TypeScript |
+| **Styling** | Tailwind CSS |
+| **Icons** | Lucide React |
 
 ## Project Structure
 
 ```
 Semestra/
+├── package.json              # Root — runs both servers with `concurrently`
 ├── backend/
 │   ├── prisma/
-│   │   ├── schema.prisma    # Database schema (13 models)
-│   │   └── seed.ts          # Demo data seeder
+│   │   ├── schema.prisma     # Database schema (13 models, 6 enums)
+│   │   └── seed.ts           # Demo data seeder
+│   ├── scripts/
+│   │   └── reset-users.ts    # User management script
 │   ├── src/
-│   │   ├── config/          # Environment & database config
-│   │   ├── controllers/     # Request handlers
-│   │   ├── middleware/      # Auth, error handling, upload
-│   │   ├── routes/          # API route definitions
-│   │   ├── services/        # Business logic (email, scoring, activity)
-│   │   └── server.ts        # Express app entry point
-│   └── uploads/             # Uploaded files storage
+│   │   ├── config/           # Environment, database, Supabase client
+│   │   ├── controllers/      # Auth, university, structure, material controllers
+│   │   ├── middleware/       # Auth, roles, university access, error handling, upload
+│   │   ├── routes/           # API route definitions
+│   │   ├── services/         # Scoring, activity logging
+│   │   └── server.ts         # Express app entry point
+│   └── uploads/              # Uploaded files storage
 ├── frontend/
 │   ├── src/
-│   │   ├── app/             # Next.js pages (App Router)
-│   │   ├── components/      # Reusable UI components
-│   │   ├── lib/             # API client, auth context, utilities
-│   │   └── types/           # TypeScript interfaces
-│   └── public/              # Static assets
+│   │   ├── app/              # Next.js pages (App Router)
+│   │   │   ├── auth/         # Login, register, verify, callback, create-group
+│   │   │   ├── university/   # [slug] → [majorId] → [semesterId] → [subjectId] → material/[materialId]
+│   │   │   ├── search/       # Search with trending universities
+│   │   │   ├── profile/      # User profile
+│   │   │   └── leaderboard/  # Per-university leaderboard
+│   │   ├── components/       # Navbar, VerificationBanner, UI components
+│   │   ├── lib/              # API client, auth context, permissions helpers, Supabase client
+│   │   └── types/            # TypeScript interfaces
+│   └── public/               # Static assets
 └── README.md
 ```
 
@@ -72,152 +89,170 @@ Semestra/
 
 ### Prerequisites
 - Node.js 18+
-- PostgreSQL 14+
-- npm or yarn
+- npm
+- A [Supabase](https://supabase.com) project (free tier works)
 
-### Environment Setup
+### 1. Install Dependencies
 
-1. **Clone and install dependencies**
-   ```bash
-   cd Semestra
-   cd backend && npm install
-   cd ../frontend && npm install
-   ```
+```bash
+git clone https://github.com/fahim2443/Semestra.git
+cd Semestra
+npm install                    # Root (installs concurrently)
+cd backend && npm install
+cd ../frontend && npm install
+```
 
-2. **Configure environment variables**
-   ```bash
-   cd backend
-   cp .env.example .env
-   # Edit .env with your database and SMTP credentials
-   ```
+### 2. Configure Environment
 
-3. **Set up database**
-   ```bash
-   cd backend
-   npx prisma migrate dev --name init
-   npx prisma db seed
-   ```
+**Backend** — create `backend/.env`:
+```env
+DATABASE_URL="postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres?sslmode=require&pgbouncer=true"
+DIRECT_URL="postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:5432/postgres?sslmode=require"
 
-4. **Start development servers**
+SUPABASE_URL="https://[ref].supabase.co"
+SUPABASE_ANON_KEY="your-anon-key"
+SUPABASE_SERVICE_ROLE_KEY="your-service-role-key"
 
-   Terminal 1 (Backend):
-   ```bash
-   cd backend
-   npm run dev
-   ```
+PORT=4000
+FRONTEND_URL=http://localhost:3000
+UPLOAD_DIR=./uploads
+MAX_FILE_SIZE=52428800
+```
 
-   Terminal 2 (Frontend):
-   ```bash
-   cd frontend
-   npm run dev
-   ```
+**Frontend** — create `frontend/.env.local`:
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://[ref].supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+```
 
-5. **Access the application**
-   - Frontend: http://localhost:3000
-   - Backend API: http://localhost:4000/api
+### 3. Set Up Database
 
-### Demo Credentials
-After running the seed, you can log in with:
+```bash
+cd backend
+npx prisma db push        # Sync schema to Supabase
+npx prisma db seed         # Seed demo data (universities, majors, semesters, subjects)
+```
+
+### 4. Configure Supabase Auth
+
+In your Supabase Dashboard:
+1. **Authentication → Providers** — Enable Email and Google OAuth
+2. **Authentication → URL Configuration** — Add `http://localhost:3000/auth/callback` to Redirect URLs
+3. **Authentication → URL Configuration** — Set Site URL to `http://localhost:3000`
+
+### 5. Start Development
+
+```bash
+# From the root directory:
+npm run dev
+```
+
+This runs both servers concurrently:
+- **Frontend**: http://localhost:3000
+- **Backend API**: http://localhost:4000/api
+
+### Test Credentials
+
 | Email | Password | Role |
 |-------|----------|------|
 | admin@du.ac.bd | password123 | Admin |
-| student@du.ac.bd | password123 | Student (Verified Uploader) |
-| karim@du.ac.bd | password123 | Student |
-| fatima@du.ac.bd | password123 | Student (Verified Uploader) |
+| classrep@du.ac.bd | password123 | Class Representative |
+| student@du.ac.bd | password123 | Verified Student |
+| *(your Gmail)* | *(Google OAuth)* | Gmail user (view-only) |
+
+> These accounts are pre-created in Supabase Auth and linked to University of Dhaka.
 
 ## API Endpoints
 
-### Authentication
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | /api/auth/register | Register new user |
-| POST | /api/auth/login | Login |
-| POST | /api/auth/verify-email | Verify OTP |
-| POST | /api/auth/resend-otp | Resend verification code |
-| GET | /api/auth/profile | Get current user profile |
+### Auth
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/auth/check-domain?domain=` | — | Check if university exists for email domain |
+| GET | `/api/auth/profile` | Required | Get current user profile |
 
 ### Universities
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | /api/universities | List all universities |
-| GET | /api/universities/:slug | Get university by slug |
-| POST | /api/universities | Create university (Admin) |
-| PUT | /api/universities/:id | Update university (Admin) |
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/universities` | — | List all universities |
+| GET | `/api/universities/:slug` | Optional | Get university details (respects view access) |
+| POST | `/api/universities` | Super Admin | Create university |
+| POST | `/api/universities/create-group` | Optional | Create university group from email domain |
+| PUT | `/api/universities/:id` | Admin+ | Update university |
+| POST | `/api/universities/:id/vote-delete` | Required | Vote to delete a university (5 votes needed) |
+| GET | `/api/universities/:id/vote-delete` | Required | Get delete vote status |
 
-### Structure (Majors, Semesters, Subjects, Topics)
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | /api/structure/universities/:id/majors | List majors |
-| GET | /api/structure/majors/:id/semesters | List semesters |
-| GET | /api/structure/semesters/:id/subjects | List subjects |
-| GET | /api/structure/subjects/:id/topics | List topics |
-| GET | /api/structure/universities/:id/hierarchy | Full nested hierarchy |
+### Structure
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/structure/majors/:universityId` | Optional | List majors |
+| POST | `/api/structure/majors` | Verified + Member | Create major |
+| DELETE | `/api/structure/majors/:majorId` | Verified (CLASS_REP+) | Delete major |
+| GET | `/api/structure/semesters/:majorId` | — | List semesters |
+| POST | `/api/structure/semesters` | Verified + Member | Create semester |
+| DELETE | `/api/structure/semesters/:semesterId` | Verified (CLASS_REP+) | Delete semester |
+| GET | `/api/structure/subjects/:semesterId` | — | List subjects |
+| GET | `/api/structure/subject/:subjectId` | — | Get subject details |
+| POST | `/api/structure/subjects` | Verified + Member | Create subject |
+| DELETE | `/api/structure/subjects/:subjectId` | Verified (CLASS_REP+) | Delete subject |
+| GET | `/api/structure/topics/:subjectId` | — | List topics |
+| POST | `/api/structure/topics` | Verified + Member | Create topic |
+| GET | `/api/structure/hierarchy/:universityId` | Optional | Full nested hierarchy |
 
 ### Materials
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | /api/materials/upload | Upload material |
-| GET | /api/materials/:id | Get material details |
-| PUT | /api/materials/:id | Update material |
-| DELETE | /api/materials/:id | Soft delete |
-| POST | /api/materials/:id/restore | Restore deleted |
-| GET | /api/materials/subject/:id | List by subject |
-| GET | /api/materials/subject/:id/question-papers | Last 5 years QPs |
-| POST | /api/materials/:id/upvote | Toggle upvote |
-| GET | /api/materials/:id/download | Download file |
-| GET | /api/materials/:id/versions | Version history |
-| GET | /api/materials/:id/logs | Activity logs |
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/api/materials` | Verified | Upload material (multipart) |
+| GET | `/api/materials/:id` | Optional | Get material details |
+| PUT | `/api/materials/:id` | Verified | Update material |
+| DELETE | `/api/materials/:id` | Required | Soft delete |
+| POST | `/api/materials/:id/restore` | Required | Restore soft-deleted |
+| DELETE | `/api/materials/:id/permanent` | CLASS_REP+ | Permanent delete |
+| GET | `/api/materials/subject/:id` | Optional | List materials by subject |
+| GET | `/api/materials/subject/:id/question-papers` | Optional | Last 5 years question papers |
+| POST | `/api/materials/:id/upvote` | Verified | Toggle upvote |
+| POST | `/api/materials/:id/download` | Optional | Download & track |
+| GET | `/api/materials/:id/versions` | Optional | Version history |
+| GET | `/api/materials/:id/logs` | Required | Activity logs |
 
 ### Search
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | /api/search | Search materials with filters |
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/search` | Optional | Full-text search with filters |
 
 ### Leaderboard
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | /api/leaderboard/:universityId | Get top contributors |
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/leaderboard/:universityId` | Optional | Top contributors |
+| GET | `/api/leaderboard/:universityId/logs` | Required | University activity logs |
+| GET | `/api/leaderboard/user/:userId/logs` | Required | User activity logs |
+| GET | `/api/leaderboard/user/me/logs` | Required | Current user's activity logs |
 
 ## Database Schema
 
-### Core Models
-- **University** - Multi-tenant with email domain and view access
-- **Major** - Degree programs per university
-- **Semester** - Academic terms per major
-- **Subject** - Courses per semester
-- **Topic** - Subtopics per subject
+### Enums
+- **UserRole**: `STUDENT` · `CLASS_REP` · `MODERATOR` · `ADMIN` · `SUPER_ADMIN`
+- **ViewAccess**: `PUBLIC` · `UNIVERSITY_ONLY`
+- **MaterialType**: `LECTURE_NOTE` · `SLIDE` · `ASSIGNMENT` · `LAB_REPORT` · `QUESTION_PAPER` · `SOLUTION` · `REFERENCE` · `SYLLABUS` · `OTHER`
+- **ExamType**: `MIDTERM` · `FINAL` · `RETAKE` · `QUIZ` · `CLASS_TEST`
+- **DifficultyLevel**: `EASY` · `MEDIUM` · `HARD`
 
-### User & Auth
-- **User** - Accounts with roles, verification status, contribution score
-- **OtpCode** - Email verification codes with expiry
-
-### Materials & Engagement
-- **Material** - Uploaded content with metadata
-- **MaterialVersion** - Version history with change notes
-- **MaterialTopic** - Many-to-many topic associations
-- **Upvote** - User upvotes on materials
-- **Download** - Download tracking
-
-### Audit
-- **ActivityLog** - Full audit trail of all actions
-
-## Contribution Scoring Formula
-
-```
-score = (uploadCount × 10) 
-      + (totalUpvotes × 2) 
-      + (totalDownloads × 0.5) 
-      + (avgTagCompleteness × 5 × uploadCount)
-```
-
-Tag completeness is calculated from: chapters, topics, difficulty level, and exam relevance (for question papers).
-
-**Verified Uploader badge** is awarded when score reaches 50+.
+### Models (13)
+| Model | Description |
+|-------|-------------|
+| **University** | Multi-tenant with email domain, slug, view access, description |
+| **Major** | Degree programs per university (unique code per uni) |
+| **Semester** | Academic terms per major (unique number per major) |
+| **Subject** | Courses per semester (unique code per semester) |
+| **Topic** | Subtopics per subject |
+| **User** | Accounts linked to Supabase Auth with role, university, verification, contribution score |
+| **Material** | Uploaded content with full metadata, versioning, soft-delete |
+| **MaterialVersion** | Version history with change notes per material |
+| **MaterialTopic** | Many-to-many join between materials and topics |
+| **Upvote** | User upvotes on materials (unique per user-material) |
+| **Download** | Download tracking (supports anonymous) |
+| **UniversityDeleteVote** | Vote-based university deletion (5 votes required, unique per user-university) |
+| **ActivityLog** | Full audit trail with action types and metadata |
 
 ## License
 
 MIT
-
-## Support
-
-For issues or feature requests, please open a GitHub issue.

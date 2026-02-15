@@ -1,14 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
-import { config } from '../config';
+import { supabaseAdmin } from '../config/supabase';
 import prisma from '../config/database';
 
-type UserRole = 'STUDENT' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
+type UserRole = 'STUDENT' | 'CLASS_REP' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
 
 export interface AuthPayload {
   userId: string;
   email: string;
-  universityId: string;
+  universityId: string | null;
   role: UserRole;
 }
 
@@ -20,6 +19,52 @@ declare global {
   }
 }
 
+/**
+ * Find or create a Prisma User record linked to the Supabase auth user.
+ * On first login (Google OAuth or email), we look up by supabaseId or email,
+ * and auto-associate with a university if the email domain matches.
+ */
+async function findOrCreateUser(supabaseUser: { id: string; email?: string; user_metadata?: any }) {
+  const email = supabaseUser.email?.toLowerCase();
+  if (!email) return null;
+
+  // Try to find by supabaseId first
+  let user = await prisma.user.findUnique({ where: { supabaseId: supabaseUser.id } });
+  if (user) return user;
+
+  // Try to find by email (pre-existing user before Supabase migration)
+  user = await prisma.user.findUnique({ where: { email } });
+  if (user) {
+    // Link existing user to Supabase
+    return prisma.user.update({
+      where: { id: user.id },
+      data: { supabaseId: supabaseUser.id, isVerified: true },
+    });
+  }
+
+  // New user — auto-detect university from email domain
+  const domain = email.split('@')[1];
+  const university = domain
+    ? await prisma.university.findUnique({ where: { emailDomain: domain } })
+    : null;
+
+  const displayName =
+    supabaseUser.user_metadata?.full_name ||
+    supabaseUser.user_metadata?.name ||
+    email.split('@')[0];
+
+  return prisma.user.create({
+    data: {
+      supabaseId: supabaseUser.id,
+      email,
+      displayName,
+      universityId: university?.id || null,
+      isVerified: true, // Supabase already verified the email
+      avatarUrl: supabaseUser.user_metadata?.avatar_url || null,
+    },
+  });
+}
+
 export const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const authHeader = req.headers.authorization;
@@ -29,15 +74,19 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, config.jwt.secret) as AuthPayload;
 
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-      select: { id: true, email: true, universityId: true, role: true, isVerified: true },
-    });
+    // Verify the Supabase JWT
+    const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(token);
 
+    if (error || !supabaseUser) {
+      res.status(401).json({ error: 'Invalid or expired token' });
+      return;
+    }
+
+    // Find or create the Prisma user record
+    const user = await findOrCreateUser(supabaseUser);
     if (!user) {
-      res.status(401).json({ error: 'User not found' });
+      res.status(401).json({ error: 'Could not resolve user account' });
       return;
     }
 
@@ -45,7 +94,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
       userId: user.id,
       email: user.email,
       universityId: user.universityId,
-      role: user.role,
+      role: user.role as UserRole,
     };
 
     next();
@@ -63,8 +112,23 @@ export const optionalAuth = async (req: Request, res: Response, next: NextFuncti
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, config.jwt.secret) as AuthPayload;
-    req.user = decoded;
+    const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(token);
+
+    if (error || !supabaseUser) {
+      next();
+      return;
+    }
+
+    const user = await findOrCreateUser(supabaseUser);
+    if (user) {
+      req.user = {
+        userId: user.id,
+        email: user.email,
+        universityId: user.universityId,
+        role: user.role as UserRole,
+      };
+    }
+
     next();
   } catch {
     next();
@@ -106,15 +170,17 @@ export const requireVerified = async (req: Request, res: Response, next: NextFun
 
 export const requireUniversityAccess = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   const universityId = req.params.universityId || req.body?.universityId;
-  
-  if (!universityId) {
+  const slugParam = req.params.slug;
+  const slug = Array.isArray(slugParam) ? slugParam[0] : slugParam;
+
+  if (!universityId && !slug) {
     next();
     return;
   }
 
   const university = await prisma.university.findUnique({
-    where: { id: universityId },
-    select: { viewAccess: true },
+    where: universityId ? { id: Array.isArray(universityId) ? universityId[0] : universityId } : { slug },
+    select: { id: true, viewAccess: true },
   });
 
   if (!university) {
@@ -133,8 +199,67 @@ export const requireUniversityAccess = async (req: Request, res: Response, next:
     return;
   }
 
-  if (req.user.universityId !== universityId && req.user.role !== 'SUPER_ADMIN') {
+  if (req.user.universityId !== university.id && req.user.role !== 'SUPER_ADMIN') {
     res.status(403).json({ error: 'Access restricted to university members' });
+    return;
+  }
+
+  next();
+};
+
+/**
+ * Require that the authenticated user belongs to the target university.
+ * The university is resolved from the request body or by looking up the
+ * related entity (major → university, semester → major → university, etc.).
+ * SUPER_ADMIN bypasses the check.
+ */
+export const requireUniversityMember = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
+
+  // SUPER_ADMIN can act on any university
+  if (req.user.role === 'SUPER_ADMIN') {
+    next();
+    return;
+  }
+
+  // Gmail / non-university user can never create or modify structure
+  if (!req.user.universityId) {
+    res.status(403).json({ error: 'You must belong to a university to perform this action' });
+    return;
+  }
+
+  // Resolve target universityId from body or by traversing relations
+  let targetUniversityId: string | null = req.body?.universityId || null;
+
+  if (!targetUniversityId && req.body?.majorId) {
+    const major = await prisma.major.findUnique({
+      where: { id: req.body.majorId },
+      select: { universityId: true },
+    });
+    targetUniversityId = major?.universityId || null;
+  }
+
+  if (!targetUniversityId && req.body?.semesterId) {
+    const semester = await prisma.semester.findUnique({
+      where: { id: req.body.semesterId },
+      include: { major: { select: { universityId: true } } },
+    });
+    targetUniversityId = semester?.major?.universityId || null;
+  }
+
+  if (!targetUniversityId && req.body?.subjectId) {
+    const subject = await prisma.subject.findUnique({
+      where: { id: req.body.subjectId },
+      include: { semester: { include: { major: { select: { universityId: true } } } } },
+    });
+    targetUniversityId = subject?.semester?.major?.universityId || null;
+  }
+
+  if (targetUniversityId && req.user.universityId !== targetUniversityId) {
+    res.status(403).json({ error: 'You can only modify structure within your own university' });
     return;
   }
 

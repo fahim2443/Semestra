@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
-import { Calendar, Plus, X } from 'lucide-react';
+import { Calendar, Plus, X, Trash2 } from 'lucide-react';
+import { canContributeToUniversity, canDelete } from '@/lib/permissions';
 
 export default function MajorPage() {
   const { slug, majorId } = useParams<{ slug: string; majorId: string }>();
@@ -19,6 +20,10 @@ export default function MajorPage() {
   const [semName, setSemName] = useState('');
   const [semNumber, setSemNumber] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  const userCanContribute = university ? canContributeToUniversity(user, university.id) : false;
+  const userCanDelete = canDelete(user) && (user?.university?.id === university?.id || user?.role === 'SUPER_ADMIN');
 
   const fetchData = () => {
     Promise.all([
@@ -56,6 +61,19 @@ export default function MajorPage() {
     }
   };
 
+  const handleDeleteSemester = async (semId: string, semName: string) => {
+    if (!confirm(`Delete "${semName}" and all its subjects and materials?`)) return;
+    setDeleting(semId);
+    try {
+      await api.structure.deleteSemester(semId);
+      fetchData();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete semester');
+    } finally {
+      setDeleting(null);
+    }
+  };
+
   if (loading) return <div className="animate-pulse h-40 bg-surface-100 rounded-xl" />;
 
   return (
@@ -74,7 +92,7 @@ export default function MajorPage() {
           <Calendar className="h-5 w-5 text-brand-500" />
           Semesters
         </h2>
-        {user && (
+        {userCanContribute && (
           <button onClick={() => setShowAddSemester(!showAddSemester)} className="btn-secondary gap-1.5 text-sm">
             {showAddSemester ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
             {showAddSemester ? 'Cancel' : 'Add Semester'}
@@ -117,24 +135,32 @@ export default function MajorPage() {
       {semesters.length === 0 && !showAddSemester ? (
         <div className="card text-center py-12">
           <p className="text-gray-500">No semesters configured.</p>
-          {user && <p className="text-sm text-gray-400 mt-1">Click &quot;Add Semester&quot; to create one.</p>}
+          {userCanContribute && <p className="text-sm text-gray-400 mt-1">Click &quot;Add Semester&quot; to create one.</p>}
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {semesters.map((sem: any) => (
-            <Link
-              key={sem.id}
-              href={`/university/${slug}/${majorId}/${sem.id}`}
-              className="card group text-center"
-            >
-              <div className="text-2xl font-bold text-brand-600 group-hover:text-brand-700">
-                {sem.number}
-              </div>
-              <div className="text-sm font-medium text-gray-900 mt-1">{sem.name}</div>
-              <div className="text-xs text-gray-400 mt-1">
-                {sem._count?.subjects || 0} subjects
-              </div>
-            </Link>
+            <div key={sem.id} className="card group text-center relative">
+              <Link href={`/university/${slug}/${majorId}/${sem.id}`} className="block">
+                <div className="text-2xl font-bold text-brand-600 group-hover:text-brand-700">
+                  {sem.number}
+                </div>
+                <div className="text-sm font-medium text-gray-900 mt-1">{sem.name}</div>
+                <div className="text-xs text-gray-400 mt-1">
+                  {sem._count?.subjects || 0} subjects
+                </div>
+              </Link>
+              {userCanDelete && (
+                <button
+                  onClick={() => handleDeleteSemester(sem.id, sem.name)}
+                  disabled={deleting === sem.id}
+                  className="absolute top-2 right-2 p-1 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                  title="Delete semester"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           ))}
         </div>
       )}

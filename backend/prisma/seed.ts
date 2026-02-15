@@ -1,5 +1,4 @@
 const { PrismaClient } = require('@prisma/client');
-import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -168,15 +167,13 @@ async function main() {
 
   console.log('✅ Topics created');
 
-  // Create Demo Users
-  const passwordHash = await bcrypt.hash('password123', 12);
+  // Create Demo Users (no passwordHash needed — auth handled by Supabase)
 
   const adminUser = await prisma.user.upsert({
     where: { email: 'admin@du.ac.bd' },
     update: {},
     create: {
       email: 'admin@du.ac.bd',
-      passwordHash,
       displayName: 'Admin User',
       universityId: uni1.id,
       role: 'ADMIN',
@@ -191,7 +188,6 @@ async function main() {
     update: {},
     create: {
       email: 'student@du.ac.bd',
-      passwordHash,
       displayName: 'Rahim Ahmed',
       universityId: uni1.id,
       role: 'STUDENT',
@@ -206,7 +202,6 @@ async function main() {
     update: {},
     create: {
       email: 'karim@du.ac.bd',
-      passwordHash,
       displayName: 'Karim Hassan',
       universityId: uni1.id,
       role: 'STUDENT',
@@ -221,7 +216,6 @@ async function main() {
     update: {},
     create: {
       email: 'fatima@du.ac.bd',
-      passwordHash,
       displayName: 'Fatima Khan',
       universityId: uni1.id,
       role: 'STUDENT',

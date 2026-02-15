@@ -1,6 +1,9 @@
 import { Request, Response } from 'express';
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
+import { activityService } from '../services/activityService';
+
+const REQUIRED_DELETE_VOTES = 5;
 
 const getStringParam = (value: string | string[] | undefined): string => {
   if (Array.isArray(value)) return value[0];
@@ -77,6 +80,64 @@ export const universityController = {
     res.json(university);
   },
 
+  async createGroup(req: Request, res: Response): Promise<void> {
+    const { universityName, emailDomain, viewAccess } = req.body;
+
+    if (!universityName || !emailDomain) {
+      throw new AppError('universityName and emailDomain are required', 400);
+    }
+
+    const domain = emailDomain.toLowerCase();
+
+    // Check if university already exists for this domain
+    const existingUniversity = await prisma.university.findUnique({
+      where: { emailDomain: domain },
+    });
+    if (existingUniversity) {
+      throw new AppError('A university group already exists for this email domain. Please sign in instead.', 409);
+    }
+
+    // Generate slug from university name
+    const slug = universityName
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .trim();
+
+    // Check slug uniqueness
+    const existingSlug = await prisma.university.findUnique({ where: { slug } });
+    if (existingSlug) {
+      throw new AppError('A university group with a similar name already exists', 409);
+    }
+
+    const university = await prisma.university.create({
+      data: {
+        name: universityName,
+        slug,
+        emailDomain: domain,
+        viewAccess: viewAccess === 'PUBLIC' ? 'PUBLIC' : 'UNIVERSITY_ONLY',
+      },
+    });
+
+    // If the requester is authenticated, make them the admin of this university
+    if (req.user) {
+      await prisma.user.update({
+        where: { id: req.user.userId },
+        data: { universityId: university.id, role: 'ADMIN' },
+      });
+    }
+
+    res.status(201).json({
+      message: 'University group created!',
+      university: {
+        id: university.id,
+        name: university.name,
+        slug: university.slug,
+      },
+    });
+  },
+
   async update(req: Request, res: Response): Promise<void> {
     const id = getStringParam(req.params.id);
     const { name, viewAccess, description, logoUrl } = req.body;
@@ -92,5 +153,85 @@ export const universityController = {
     });
 
     res.json(university);
+  },
+
+  // ─── Vote to delete university ──────────────────────────────────
+
+  async voteDelete(req: Request, res: Response): Promise<void> {
+    const universityId = getStringParam(req.params.id);
+
+    // Must be a CLASS_REP / ADMIN / SUPER_ADMIN of this university
+    if (!['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)) {
+      throw new AppError('Only Class Representatives or Admins can vote to delete a university', 403);
+    }
+
+    if (req.user!.universityId !== universityId && req.user!.role !== 'SUPER_ADMIN') {
+      throw new AppError('You can only vote within your own university', 403);
+    }
+
+    // Check if university exists
+    const university = await prisma.university.findUnique({
+      where: { id: universityId },
+      select: { id: true, name: true },
+    });
+    if (!university) throw new AppError('University not found', 404);
+
+    // Upsert vote (idempotent)
+    await prisma.universityDeleteVote.upsert({
+      where: { universityId_userId: { universityId, userId: req.user!.userId } },
+      create: { universityId, userId: req.user!.userId },
+      update: {},
+    });
+
+    // Count votes
+    const voteCount = await prisma.universityDeleteVote.count({ where: { universityId } });
+
+    await activityService.log({
+      action: 'DELETE_UNIVERSITY_VOTE',
+      userId: req.user!.userId,
+      universityId,
+      metadata: { voteCount, requiredVotes: REQUIRED_DELETE_VOTES },
+    });
+
+    if (voteCount >= REQUIRED_DELETE_VOTES) {
+      // Enough votes — delete the university (cascading)
+      await prisma.university.delete({ where: { id: universityId } });
+
+      res.json({
+        message: 'University deleted — required vote threshold reached',
+        deleted: true,
+        voteCount,
+        requiredVotes: REQUIRED_DELETE_VOTES,
+      });
+      return;
+    }
+
+    res.json({
+      message: `Vote recorded. ${voteCount}/${REQUIRED_DELETE_VOTES} votes to delete.`,
+      deleted: false,
+      voteCount,
+      requiredVotes: REQUIRED_DELETE_VOTES,
+    });
+  },
+
+  // ─── Get delete vote status ──────────────────────────────────────
+
+  async getDeleteVoteStatus(req: Request, res: Response): Promise<void> {
+    const universityId = getStringParam(req.params.id);
+
+    const [voteCount, userVote] = await Promise.all([
+      prisma.universityDeleteVote.count({ where: { universityId } }),
+      req.user
+        ? prisma.universityDeleteVote.findUnique({
+            where: { universityId_userId: { universityId, userId: req.user.userId } },
+          })
+        : null,
+    ]);
+
+    res.json({
+      voteCount,
+      requiredVotes: REQUIRED_DELETE_VOTES,
+      hasVoted: !!userVote,
+    });
   },
 };

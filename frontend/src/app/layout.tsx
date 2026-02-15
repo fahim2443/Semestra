@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth';
 import Navbar from '@/components/layout/Navbar';
+import VerificationBanner from '@/components/VerificationBanner';
 
 export const metadata: Metadata = {
   title: 'Semestra - Academic Material Sharing Platform',
@@ -15,6 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <Navbar />
           <main className="mx-auto max-w-7xl px-4 sm:px-6 py-6">
+            <VerificationBanner />
             {children}
           </main>
         </AuthProvider>

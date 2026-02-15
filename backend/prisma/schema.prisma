@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 // ─── University ────────────────────────────────────────────────────────────────
@@ -23,6 +24,7 @@ model University {
   majors          Major[]
   users           User[]
   activityLogs    ActivityLog[]
+  deleteVotes     UniversityDeleteVote[]
 
   @@index([slug])
   @@index([emailDomain])
@@ -104,10 +106,11 @@ model Topic {
 
 model User {
   id                String   @id @default(uuid())
+  supabaseId        String?  @unique          // Supabase Auth UID
   email             String   @unique
-  passwordHash      String
+  passwordHash      String?                   // null for OAuth-only users
   displayName       String
-  universityId      String
+  universityId      String?                   // nullable for Google-only users without a university
   role              UserRole @default(STUDENT)
   isVerified        Boolean  @default(false)
   contributionScore Float    @default(0)
@@ -116,45 +119,25 @@ model User {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  university        University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  university        University? @relation(fields: [universityId], references: [id], onDelete: Cascade)
   materials         Material[]
   upvotes           Upvote[]
   downloads         Download[]
   activityLogs      ActivityLog[]
-  otpCodes          OtpCode[]
+  deleteVotes        UniversityDeleteVote[]
 
   @@index([universityId])
   @@index([email])
+  @@index([supabaseId])
   @@index([contributionScore(sort: Desc)])
 }
 
 enum UserRole {
   STUDENT
+  CLASS_REP     // Class Representative – can delete files & folders
   MODERATOR
   ADMIN
   SUPER_ADMIN
-}
-
-// ─── OTP Verification ──────────────────────────────────────────────────────────
-
-model OtpCode {
-  id        String   @id @default(uuid())
-  userId    String
-  code      String
-  purpose   OtpPurpose
-  expiresAt DateTime
-  used      Boolean  @default(false)
-  createdAt DateTime @default(now())
-
-  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, purpose])
-  @@index([code])
-}
-
-enum OtpPurpose {
-  EMAIL_VERIFICATION
-  PASSWORD_RESET
 }
 
 // ─── Material ──────────────────────────────────────────────────────────────────
@@ -296,6 +279,21 @@ model Download {
   @@index([userId])
 }
 
+// ─── University Delete Vote ────────────────────────────────────────────────────
+
+model UniversityDeleteVote {
+  id            String   @id @default(uuid())
+  universityId  String
+  userId        String
+  createdAt     DateTime @default(now())
+
+  university    University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([universityId, userId])
+  @@index([universityId])
+}
+
 // ─── Activity Log (full audit trail) ───────────────────────────────────────────
 
 model ActivityLog {
@@ -327,4 +325,9 @@ enum LogAction {
   REMOVE_UPVOTE
   VERSION_CREATE
   PROFILE_UPDATE
+  DELETE_MAJOR
+  DELETE_SEMESTER
+  DELETE_SUBJECT
+  DELETE_UNIVERSITY_VOTE
+  DELETE_UNIVERSITY
 }
