@@ -19,6 +19,7 @@ import adminRoutes from './routes/admin';
 import bookmarkRoutes from './routes/bookmark';
 import requestRoutes from './routes/request';
 import commentRoutes from './routes/comment';
+import reportRoutes from './routes/report';
 
 const app = express();
 
@@ -102,6 +103,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/bookmarks', bookmarkRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/comments', commentRoutes);
+app.use('/api/reports', reportRoutes);
 
 // ─── Error Handling ────────────────────────────────────────────────
 

@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { Shield, Search, ChevronLeft, ChevronRight, Check, X, UserCog, Building2, ShieldCheck, ShieldX } from 'lucide-react';
+import { Shield, Search, ChevronLeft, ChevronRight, Check, X, UserCog, Building2, ShieldCheck, ShieldX, Flag, ExternalLink, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
+import { Report, REPORT_REASON_LABELS, ReportReason, ReportStatus } from '@/types';
 
 const ROLES = ['STUDENT', 'CLASS_REP', 'MODERATOR', 'ADMIN'] as const;
 
@@ -44,6 +45,20 @@ export default function AdminPage() {
   const [selectedUniversity, setSelectedUniversity] = useState<string>('');
 
   const isAdmin = user?.role === 'ADMIN';
+  const [activeAdminTab, setActiveAdminTab] = useState<'users' | 'reports'>('users');
+
+  // Reports state
+  const [reports, setReports] = useState<Report[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportCounts, setReportCounts] = useState<Record<string, number>>({ PENDING: 0, APPROVED: 0, DISMISSED: 0 });
+  const [reportStatusFilter, setReportStatusFilter] = useState<'PENDING' | 'APPROVED' | 'DISMISSED'>('PENDING');
+  const [reportPage, setReportPage] = useState(1);
+  const [reportTotalPages, setReportTotalPages] = useState(1);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [reviewAction, setReviewAction] = useState<'approve' | 'dismiss'>('dismiss');
+  const [reviewNote, setReviewNote] = useState('');
+  const [reviewDeleteFile, setReviewDeleteFile] = useState(false);
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
 
   const fetchUsers = useCallback(async () => {
     if (!session) return;
@@ -65,6 +80,21 @@ export default function AdminPage() {
     }
   }, [page, search, selectedUniversity, session]);
 
+  const fetchReports = useCallback(async () => {
+    if (!session) return;
+    setReportsLoading(true);
+    try {
+      const data = await api.reports.list({ status: reportStatusFilter, page: reportPage, limit: 15 });
+      setReports(data.reports as Report[]);
+      setReportTotalPages(data.totalPages);
+      setReportCounts(data.counts);
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setReportsLoading(false);
+    }
+  }, [session, reportStatusFilter, reportPage]);
+
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
@@ -82,6 +112,14 @@ export default function AdminPage() {
       fetchUsers();
     }
   }, [isAdmin, fetchUsers]);
+
+  useEffect(() => {
+    if (isAdmin && activeAdminTab === 'reports') {
+      fetchReports();
+    }
+  }, [isAdmin, activeAdminTab, fetchReports]);
+
+  useEffect(() => { setReportPage(1); }, [reportStatusFilter]);
 
   // Debounce search
   useEffect(() => {
@@ -116,6 +154,28 @@ export default function AdminPage() {
     }
   };
 
+  const handleReviewReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewingId || reviewSubmitting) return;
+    setReviewSubmitting(true);
+    try {
+      const res = await api.reports.review(reviewingId, {
+        action: reviewAction,
+        reviewNote: reviewNote || undefined,
+        deleteFile: reviewDeleteFile,
+      });
+      setMessage({ type: 'success', text: res.message });
+      setReviewingId(null);
+      setReviewNote('');
+      setReviewDeleteFile(false);
+      fetchReports();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
   if (authLoading || !isAdmin) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -133,9 +193,31 @@ export default function AdminPage() {
             <Shield className="h-5 w-5 text-purple-600 dark:text-purple-400" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-surface-50">User Management</h1>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-surface-50">Admin Panel</h1>
             <p className="text-sm text-gray-500 dark:text-surface-400">{total} user{total !== 1 ? 's' : ''} total</p>
           </div>
+        </div>
+
+        {/* Tab switcher */}
+        <div className="flex gap-1 mb-6 border-b border-gray-200 dark:border-surface-700">
+          <button
+            onClick={() => setActiveAdminTab('users')}
+            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${activeAdminTab === 'users' ? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
+          >
+            Users ({total})
+          </button>
+          <button
+            onClick={() => setActiveAdminTab('reports')}
+            className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${activeAdminTab === 'reports' ? 'border-red-500 text-red-600 dark:border-red-400 dark:text-red-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
+          >
+            <Flag className="h-3.5 w-3.5" />
+            Reports
+            {reportCounts.PENDING > 0 && (
+              <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-red-500 text-white">
+                {reportCounts.PENDING}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Message */}
@@ -150,6 +232,8 @@ export default function AdminPage() {
           </div>
         )}
 
+        {/* ── Users ───────────────────────────────────────────── */}
+        {activeAdminTab === 'users' && (<>
         {/* Search & Filters */}
         <div className="mb-6 flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
@@ -327,6 +411,173 @@ export default function AdminPage() {
             </div>
           )}
         </div>
+        </>)}
+
+        {/* ── Reports ──────────────────────────────────────────── */}
+        {activeAdminTab === 'reports' && (
+          <div>
+            {/* Status filter */}
+            <div className="flex gap-2 mb-5">
+              {(['PENDING', 'APPROVED', 'DISMISSED'] as ReportStatus[]).map(s => (
+                <button
+                  key={s}
+                  onClick={() => setReportStatusFilter(s)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    reportStatusFilter === s
+                      ? s === 'PENDING' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                        : s === 'APPROVED' ? 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300'
+                        : 'bg-gray-200 text-gray-700 dark:bg-surface-700 dark:text-surface-200'
+                      : 'bg-surface-100 text-gray-500 hover:bg-surface-200 dark:bg-surface-800 dark:text-surface-400 dark:hover:bg-surface-700'
+                  }`}
+                >
+                  {s === 'PENDING' && <AlertTriangle className="h-3.5 w-3.5" />}
+                  {s === 'APPROVED' && <CheckCircle2 className="h-3.5 w-3.5" />}
+                  {s === 'DISMISSED' && <XCircle className="h-3.5 w-3.5" />}
+                  {s.charAt(0) + s.slice(1).toLowerCase()} ({reportCounts[s] ?? 0})
+                </button>
+              ))}
+            </div>
+
+            {reportsLoading ? (
+              <div className="flex justify-center py-16">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-500" />
+              </div>
+            ) : reports.length === 0 ? (
+              <div className="text-center py-16 text-gray-400 dark:text-surface-500">
+                <Flag className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                <p className="text-sm">No {reportStatusFilter.toLowerCase()} reports</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {reports.map((report) => (
+                  <div key={report.id} className="bg-white dark:bg-surface-900 rounded-xl border border-gray-200 dark:border-surface-700 p-5">
+                    {/* Material info */}
+                    <div className="flex items-start gap-3 mb-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-gray-900 dark:text-surface-50 text-sm">{report.material?.title ?? '—'}</span>
+                          {report.material?.isDeleted && (
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400">Deleted</span>
+                          )}
+                          <span className="text-xs text-gray-400 dark:text-surface-500">
+                            {report.material?.subject?.semester?.major?.university?.name}
+                            {report.material?.subject?.name ? ` › ${report.material.subject.name}` : ''}
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-500 dark:text-surface-400 mt-0.5">
+                          Uploaded by <span className="font-medium">{report.material?.uploader?.displayName}</span>
+                          {' · '}
+                          <a href={`/profile/${report.material?.uploader?.id}`} className="hover:underline text-brand-600 dark:text-brand-400">view profile</a>
+                        </p>
+                      </div>
+                      {report.material?.id && !report.material.isDeleted && (
+                        <a
+                          href={`/university/${report.material?.subject?.semester?.major?.university?.slug ?? ''}`}
+                          target="_blank"
+                          className="flex-shrink-0 text-gray-400 hover:text-brand-600 dark:text-surface-500 dark:hover:text-brand-400"
+                          title="View material"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      )}
+                    </div>
+
+                    {/* Report info */}
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-surface-400 mb-3">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 font-medium border border-amber-200 dark:border-amber-800">
+                        <Flag className="h-3 w-3" />
+                        {REPORT_REASON_LABELS[report.reason]}
+                      </span>
+                      <span>Reported by <span className="font-medium text-gray-700 dark:text-surface-300">{report.reporter?.displayName}</span> ({report.reporter?.email})</span>
+                      <span>{new Date(report.createdAt).toLocaleDateString()}</span>
+                      {report.status !== 'PENDING' && (
+                        <span className={`font-medium ${report.status === 'APPROVED' ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-surface-400'}`}>
+                          {report.status === 'APPROVED' ? '✓ Approved' : '✗ Dismissed'} by {report.reviewedBy?.displayName}
+                        </span>
+                      )}
+                    </div>
+
+                    {report.description && (
+                      <p className="text-sm text-gray-600 dark:text-surface-300 bg-surface-50 dark:bg-surface-800 rounded-lg px-3 py-2 mb-3 italic">&ldquo;{report.description}&rdquo;</p>
+                    )}
+                    {report.reviewNote && (
+                      <p className="text-xs text-gray-500 dark:text-surface-400 mb-3">Admin note: <span className="italic">{report.reviewNote}</span></p>
+                    )}
+
+                    {/* Actions (only for pending) */}
+                    {report.status === 'PENDING' && reviewingId !== report.id && (
+                      <div className="flex gap-2 mt-1">
+                        <button
+                          onClick={() => { setReviewingId(report.id); setReviewAction('approve'); setReviewNote(''); setReviewDeleteFile(false); }}
+                          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 dark:bg-green-950/40 dark:hover:bg-green-900/60 dark:text-green-400 border border-green-200 dark:border-green-800 transition-colors"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                        </button>
+                        <button
+                          onClick={() => { setReviewingId(report.id); setReviewAction('dismiss'); setReviewNote(''); setReviewDeleteFile(false); }}
+                          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 dark:bg-surface-800 dark:hover:bg-surface-700 dark:text-surface-300 border border-gray-200 dark:border-surface-700 transition-colors"
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Dismiss
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Inline review form */}
+                    {reviewingId === report.id && (
+                      <form onSubmit={handleReviewReport} className="mt-3 p-3 bg-surface-50 dark:bg-surface-800 rounded-lg border border-surface-200 dark:border-surface-700 space-y-3">
+                        <p className="text-sm font-medium text-gray-700 dark:text-surface-300">
+                          {reviewAction === 'approve' ? '✓ Approving report' : '✗ Dismissing report'}
+                        </p>
+                        {reviewAction === 'approve' && !report.material?.isDeleted && (
+                          <label className="flex items-center gap-2 text-sm cursor-pointer">
+                            <input type="checkbox" checked={reviewDeleteFile} onChange={e => setReviewDeleteFile(e.target.checked)} className="rounded text-red-500" />
+                            <span className="text-red-600 dark:text-red-400 font-medium">Also soft-delete the material</span>
+                          </label>
+                        )}
+                        <textarea
+                          value={reviewNote}
+                          onChange={e => setReviewNote(e.target.value)}
+                          placeholder="Optional admin note (visible in report history)..."
+                          rows={2}
+                          maxLength={500}
+                          className="w-full px-3 py-2 text-sm bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="submit"
+                            disabled={reviewSubmitting}
+                            className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg text-white disabled:opacity-50 transition-colors ${reviewAction === 'approve' ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-500 hover:bg-gray-600'}`}
+                          >
+                            {reviewSubmitting ? 'Saving…' : `Confirm ${reviewAction === 'approve' ? 'Approval' : 'Dismissal'}`}
+                          </button>
+                          <button type="button" onClick={() => setReviewingId(null)} className="text-xs px-3 py-1.5 rounded-lg text-gray-500 hover:text-gray-700 dark:text-surface-400">
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Pagination */}
+            {reportTotalPages > 1 && (
+              <div className="flex items-center justify-between mt-5">
+                <span className="text-sm text-gray-500 dark:text-surface-400">Page {reportPage} of {reportTotalPages}</span>
+                <div className="flex gap-2">
+                  <button onClick={() => setReportPage(p => Math.max(1, p - 1))} disabled={reportPage === 1} className="px-3 py-1.5 text-sm rounded border dark:border-surface-700 hover:bg-white dark:hover:bg-surface-900 disabled:opacity-50">
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button onClick={() => setReportPage(p => Math.min(reportTotalPages, p + 1))} disabled={reportPage === reportTotalPages} className="px-3 py-1.5 text-sm rounded border dark:border-surface-700 hover:bg-white dark:hover:bg-surface-900 disabled:opacity-50">
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
       </div>
     </div>
   );

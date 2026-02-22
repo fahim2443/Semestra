@@ -20,7 +20,9 @@ type LogAction =
   | 'REQUEST_FULFILL'
   | 'REQUEST_CLOSE'
   | 'COMMENT_CREATE'
-  | 'COMMENT_DELETE';
+  | 'COMMENT_DELETE'
+  | 'REPORT_CREATE'
+  | 'REPORT_REVIEW';
 
 export const activityService = {
   async log(params: {

@@ -136,6 +136,8 @@ model User {
   comments          Comment[]
   commentDeletes    Comment[]       @relation("CommentDeletions")
   commentUpvotes    CommentUpvote[]
+  reportsMade       Report[]        @relation("ReportsMade")
+  reportsReviewed   Report[]        @relation("ReportsReviewed")
 
   @@index([universityId])
   @@index([majorId])
@@ -195,6 +197,7 @@ model Material {
   activityLogs    ActivityLog[]
   fulfillments    RequestFulfillment[]
   comments        Comment[]
+  reports         Report[]
 
   @@index([subjectId, isDeleted])
   @@index([uploaderId])
@@ -416,6 +419,44 @@ enum RequestStatus {
   CLOSED
 }
 
+// ─── Report & Moderation ───────────────────────────────────────────────────────
+
+model Report {
+  id           String        @id @default(uuid())
+  materialId   String
+  reporterId   String
+  reason       ReportReason
+  description  String?                         // optional extra detail
+  status       ReportStatus  @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  reviewNote   String?                         // admin note on decision
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  material     Material      @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  reporter     User          @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: Cascade)
+  reviewedBy   User?         @relation("ReportsReviewed", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([materialId, reporterId])            // one report per user per material
+  @@index([status, createdAt(sort: Desc)])
+  @@index([materialId])
+  @@index([reporterId])
+}
+
+enum ReportReason {
+  WRONG_COURSE
+  SPAM
+  COPYRIGHT
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  APPROVED    // report accepted, action taken
+  DISMISSED   // report rejected
+}
+
 // ─── University Delete Vote ────────────────────────────────────────────────────
 
 model UniversityDeleteVote {
@@ -472,4 +513,6 @@ enum LogAction {
   REQUEST_CLOSE
   COMMENT_CREATE
   COMMENT_DELETE
+  REPORT_CREATE
+  REPORT_REVIEW
 }

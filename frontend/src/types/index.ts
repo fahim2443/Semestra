@@ -208,6 +208,40 @@ export interface Comment {
   _count?: { upvotes: number; replies: number };
 }
 
+export type ReportReason = 'WRONG_COURSE' | 'SPAM' | 'COPYRIGHT' | 'OTHER';
+export type ReportStatus = 'PENDING' | 'APPROVED' | 'DISMISSED';
+
+export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
+  WRONG_COURSE: 'Wrong course / misclassified',
+  SPAM: 'Spam or irrelevant content',
+  COPYRIGHT: 'Copyright violation',
+  OTHER: 'Other issue',
+};
+
+export interface Report {
+  id: string;
+  materialId: string;
+  reporterId: string;
+  reason: ReportReason;
+  description: string | null;
+  status: ReportStatus;
+  reviewedById: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  reporter?: { id: string; displayName: string; email: string; avatarUrl: string | null; role: string };
+  reviewedBy?: { id: string; displayName: string } | null;
+  material?: {
+    id: string;
+    title: string;
+    materialType: string;
+    isDeleted: boolean;
+    uploader?: { id: string; displayName: string; email: string };
+    subject?: { name: string; semester?: { name: string; major?: { name: string; university?: { name: string; slug: string } } } };
+  };
+}
+
 export type MaterialType =
   | 'LECTURE_NOTE'
   | 'SLIDE'

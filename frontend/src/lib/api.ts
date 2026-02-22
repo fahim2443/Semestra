@@ -294,4 +294,30 @@ export const api = {
     getMaterialStatus: (materialId: string) =>
       request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/material/${materialId}/status`),
   },
+
+  reports: {
+    create: (data: { materialId: string; reason: string; description?: string }) =>
+      request<{ report: any; message: string }>('/reports', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
+    check: (materialId: string) =>
+      request<{ reported: boolean; report: any | null }>(`/reports/check/${materialId}`),
+
+    list: (params?: { status?: string; page?: number; limit?: number; materialId?: string }) => {
+      const q = new URLSearchParams();
+      if (params?.status) q.set('status', params.status);
+      if (params?.page) q.set('page', String(params.page));
+      if (params?.limit) q.set('limit', String(params.limit));
+      if (params?.materialId) q.set('materialId', params.materialId);
+      return request<{ reports: any[]; total: number; page: number; totalPages: number; counts: Record<string, number> }>(`/reports?${q.toString()}`);
+    },
+
+    review: (reportId: string, data: { action: 'approve' | 'dismiss'; reviewNote?: string; deleteFile?: boolean }) =>
+      request<{ message: string }>(`/reports/${reportId}/review`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+  },
 };

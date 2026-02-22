@@ -10,10 +10,11 @@ import {
   Download, ThumbsUp, Clock, Star,
   FileText, History, Activity, Trash2, RotateCcw,
   ExternalLink, Eye, EyeOff, Maximize2, Image as ImageIcon, Bookmark,
-  MessageSquare, Send, Reply, Pencil, X,
+  MessageSquare, Send, Reply, Pencil, X, Flag,
 } from 'lucide-react';
 import {
   MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, DIFFICULTY_LABELS, Comment,
+  REPORT_REASON_LABELS, ReportReason,
 } from '@/types';
 
 export default function MaterialDetailPage() {
@@ -46,6 +47,14 @@ export default function MaterialDetailPage() {
   const [editText, setEditText] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Report state
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportReason, setReportReason] = useState<ReportReason>('WRONG_COURSE');
+  const [reportDescription, setReportDescription] = useState('');
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [alreadyReported, setAlreadyReported] = useState(false);
+  const [reportSuccess, setReportSuccess] = useState(false);
+
   const fetchMaterial = async () => {
     try {
       const [mat, vers, logData] = await Promise.all([
@@ -64,6 +73,12 @@ export default function MaterialDetailPage() {
   };
 
   useEffect(() => { fetchMaterial(); }, [materialId]);
+
+  useEffect(() => {
+    if (user && materialId) {
+      api.reports.check(materialId).then(res => setAlreadyReported(res.reported)).catch(() => {});
+    }
+  }, [user, materialId]);
 
   const fetchComments = async () => {
     setCommentsLoading(true);
@@ -252,6 +267,22 @@ export default function MaterialDetailPage() {
   const canManageComment = (comment: any) =>
     user && (user.id === comment.authorId || ['ADMIN', 'MODERATOR', 'CLASS_REP'].includes(user.role));
 
+  const handleReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (reportSubmitting) return;
+    setReportSubmitting(true);
+    try {
+      await api.reports.create({ materialId, reason: reportReason, description: reportDescription || undefined });
+      setAlreadyReported(true);
+      setReportSuccess(true);
+      setShowReportModal(false);
+    } catch (err: any) {
+      alert(err.message || 'Failed to submit report');
+    } finally {
+      setReportSubmitting(false);
+    }
+  };
+
   // Unverified users can see material metadata but not access content
   if (user && !isVerified) {
     return (
@@ -287,6 +318,7 @@ export default function MaterialDetailPage() {
   }
 
   return (
+    <>
     <div className="space-y-6">
       <Breadcrumb items={[
         { label: uni?.name || '', href: `/university/${slug}` },
@@ -373,6 +405,19 @@ export default function MaterialDetailPage() {
             <Download className="h-4 w-4" />
             Download
           </button>
+          {user && material.uploaderId !== user.id && (
+            <button
+              onClick={() => { setShowReportModal(true); setReportSuccess(false); }}
+              disabled={alreadyReported}
+              title={alreadyReported ? 'You already reported this file' : 'Report this file'}
+              className={`btn-secondary gap-1.5 ${
+                alreadyReported ? 'text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 cursor-not-allowed' : 'text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300'
+              }`}
+            >
+              <Flag className="h-4 w-4" />
+              {alreadyReported ? 'Reported' : 'Report'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -841,5 +886,71 @@ export default function MaterialDetailPage() {
         </div>
       )}
     </div>
+
+    {/* ────── Report Modal ────── */}
+    {showReportModal && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+        <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-2xl w-full max-w-md p-6">
+          <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
+              <Flag className="h-5 w-5" />
+              <h2 className="text-lg font-bold">Report File</h2>
+            </div>
+            <button onClick={() => setShowReportModal(false)} className="text-gray-400 hover:text-gray-700 dark:text-surface-500 dark:hover:text-surface-200">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <p className="text-sm text-gray-500 dark:text-surface-400 mb-5">
+            Help us keep the library accurate. An admin will review your report.
+          </p>
+          <form onSubmit={handleReport} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-2">Reason</label>
+              <div className="space-y-2">
+                {(Object.keys(REPORT_REASON_LABELS) as ReportReason[]).map(r => (
+                  <label key={r} className="flex items-center gap-3 p-3 rounded-lg border border-surface-200 dark:border-surface-700 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-800 transition-colors has-[:checked]:border-red-400 has-[:checked]:bg-red-50 dark:has-[:checked]:bg-red-950/30">
+                    <input
+                      type="radio"
+                      name="reason"
+                      value={r}
+                      checked={reportReason === r}
+                      onChange={() => setReportReason(r)}
+                      className="text-red-500"
+                    />
+                    <span className="text-sm text-gray-700 dark:text-surface-300">{REPORT_REASON_LABELS[r]}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">
+                Additional details <span className="text-gray-400 dark:text-surface-500">(optional)</span>
+              </label>
+              <textarea
+                value={reportDescription}
+                onChange={e => setReportDescription(e.target.value)}
+                placeholder="Describe the issue..."
+                rows={3}
+                maxLength={1000}
+                className="w-full px-3 py-2 text-sm bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-red-500"
+              />
+              <p className="text-xs text-gray-400 dark:text-surface-500 mt-1">{reportDescription.length}/1000</p>
+            </div>
+            <div className="flex gap-3 pt-1">
+              <button type="button" onClick={() => setShowReportModal(false)} className="flex-1 btn-secondary">Cancel</button>
+              <button
+                type="submit"
+                disabled={reportSubmitting}
+                className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors"
+              >
+                <Flag className="h-3.5 w-3.5" />
+                {reportSubmitting ? 'Submitting…' : 'Submit Report'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
