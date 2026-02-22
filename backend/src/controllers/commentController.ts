@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import prisma from '../config/database';
 import { activityService } from '../services/activityService';
+import { notificationService } from '../services/notificationService';
 
 const AUTHOR_SELECT = {
   id: true,
@@ -80,6 +81,7 @@ export const commentController = {
       if (!material) return res.status(404).json({ error: 'Material not found' });
 
       // If reply, verify parent exists and belongs to same material
+      let parentAuthorId: string | null = null;
       if (parentId) {
         const parent = await prisma.comment.findUnique({
           where: { id: parentId as string },
@@ -90,6 +92,7 @@ export const commentController = {
         if (parent.parentId) {
           return res.status(400).json({ error: 'Replies cannot be nested deeper than one level' });
         }
+        parentAuthorId = parent.authorId;
       }
 
       const comment = await prisma.comment.create({
@@ -113,6 +116,36 @@ export const commentController = {
         materialId,
         metadata: { commentId: comment.id, parentId: parentId || null },
       });
+
+      // Notifications
+      const univ = material.subject.semester.major.university as any;
+      const matLink = `/university/${univ.slug}/${material.subject.semester.major.id}/${material.subject.semester.id}/${material.subject.id}/material/${materialId}`;
+
+      if (parentId && parentAuthorId) {
+        // Notify original commenter about the reply
+        await notificationService.create({
+          userId: parentAuthorId,
+          type: 'REPLY',
+          title: 'New reply to your comment',
+          body: `Someone replied to your comment on "${material.title}"`,
+          link: matLink,
+          actorId: authorId,
+          materialId,
+        });
+      }
+
+      // Notify material uploader about the comment (if not the author, and not already notified as parent author)
+      if (material.uploaderId !== authorId && material.uploaderId !== parentAuthorId) {
+        await notificationService.create({
+          userId: material.uploaderId,
+          type: 'COMMENT',
+          title: 'New comment on your file',
+          body: `Someone commented on "${material.title}"`,
+          link: matLink,
+          actorId: authorId,
+          materialId,
+        });
+      }
 
       res.status(201).json({ comment: { ...comment, hasUpvoted: false } });
     } catch (err) {

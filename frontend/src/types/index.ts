@@ -282,3 +282,29 @@ export const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
   MEDIUM: 'Medium',
   HARD: 'Hard',
 };
+
+// ─── Notifications ────────────────────────────────────────────────────────────
+
+export type NotificationType = 'UPVOTE' | 'COMMENT' | 'REPLY' | 'REQUEST_FULFILLED' | 'ROLE_UPDATED';
+
+export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
+  UPVOTE: 'Upvote',
+  COMMENT: 'Comment',
+  REPLY: 'Reply',
+  REQUEST_FULFILLED: 'Request Fulfilled',
+  ROLE_UPDATED: 'Role Updated',
+};
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  link: string | null;
+  isRead: boolean;
+  actorId: string | null;
+  materialId: string | null;
+  createdAt: string;
+  actor?: { id: string; displayName: string; avatarUrl: string | null } | null;
+}

@@ -20,6 +20,7 @@ import bookmarkRoutes from './routes/bookmark';
 import requestRoutes from './routes/request';
 import commentRoutes from './routes/comment';
 import reportRoutes from './routes/report';
+import notificationRoutes from './routes/notification';
 
 const app = express();
 
@@ -104,6 +105,7 @@ app.use('/api/bookmarks', bookmarkRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/comments', commentRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // ─── Error Handling ────────────────────────────────────────────────
 

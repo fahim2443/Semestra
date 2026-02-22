@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
+import { notificationService } from '../services/notificationService';
 
 const VALID_ROLES = ['STUDENT', 'CLASS_REP', 'MODERATOR', 'ADMIN'];
 
@@ -101,6 +102,15 @@ export const adminController = {
         role: true,
         university: { select: { id: true, name: true } },
       },
+    });
+
+    // Notify the user about their new role
+    await notificationService.create({
+      userId,
+      type: 'ROLE_UPDATED',
+      title: 'Your role has been updated',
+      body: `Your account role was changed to ${role.replace('_', ' ')}`,
+      link: '/profile',
     });
 
     res.json({ message: `Role updated to ${role}`, user: updated });

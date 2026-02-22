@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import prisma from '../config/database';
 import { activityService } from '../services/activityService';
 import { scoringService } from '../services/scoringService';
+import { notificationService } from '../services/notificationService';
 
 export const requestController = {
   // POST /api/requests – create a material request
@@ -249,6 +250,19 @@ export const requestController = {
         universityId,
         materialId,
         metadata: { requestId, requestTitle: materialRequest.title },
+      });
+
+      // Notify the requester that their request was fulfilled
+      const u = materialRequest.subject.semester.major.university;
+      const matLink = `/university/${u.slug}/${materialRequest.subject.semester.major.id}/${materialRequest.subject.semester.id}/${materialRequest.subjectId}/material/${materialId}`;
+      await notificationService.create({
+        userId: materialRequest.requesterId,
+        type: 'REQUEST_FULFILLED',
+        title: 'Your material request was fulfilled!',
+        body: `A file has been uploaded to fulfil your request: "${materialRequest.title}"`,
+        link: matLink,
+        actorId: userId,
+        materialId,
       });
 
       res.json({ message: 'Request fulfilled! Points awarded to uploader.', fulfillment });

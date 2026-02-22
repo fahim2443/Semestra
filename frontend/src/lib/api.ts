@@ -320,4 +320,23 @@ export const api = {
         body: JSON.stringify(data),
       }),
   },
+
+  notifications: {
+    list: (page = 1) =>
+      request<{ notifications: any[]; unreadCount: number; total: number; page: number; totalPages: number }>(
+        `/notifications?page=${page}`
+      ),
+
+    unreadCount: () =>
+      request<{ count: number }>('/notifications/unread-count'),
+
+    markRead: (id: string) =>
+      request<{ success: boolean }>(`/notifications/${id}/read`, { method: 'PATCH' }),
+
+    markAllRead: () =>
+      request<{ success: boolean }>('/notifications/read-all', { method: 'PATCH' }),
+
+    remove: (id: string) =>
+      request<{ success: boolean }>(`/notifications/${id}`, { method: 'DELETE' }),
+  },
 };

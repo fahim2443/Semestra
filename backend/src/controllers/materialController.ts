@@ -3,6 +3,7 @@ import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { activityService } from '../services/activityService';
 import { scoringService } from '../services/scoringService';
+import { notificationService } from '../services/notificationService';
 import { uploadToStorage } from '../services/storageService';
 
 // Helper to safely extract string params
@@ -599,11 +600,17 @@ export const materialController = {
       include: {
         subject: {
           include: {
-            semester: { include: { major: { select: { universityId: true } } } },
+            semester: {
+              include: {
+                major: {
+                  include: { university: { select: { id: true, slug: true } } },
+                },
+              },
+            },
           },
         },
       },
-    });
+    }) as any;
 
     if (!material || material.isDeleted) {
       throw new AppError('Material not found', 404);
@@ -629,7 +636,7 @@ export const materialController = {
       await activityService.log({
         action: 'REMOVE_UPVOTE',
         userId: req.user!.userId,
-        universityId: material.subject.semester.major.universityId,
+        universityId: material.subject.semester.major.university.id,
         materialId,
       });
 
@@ -652,11 +659,24 @@ export const materialController = {
       await activityService.log({
         action: 'UPVOTE',
         userId: req.user!.userId,
-        universityId: material.subject.semester.major.universityId,
+        universityId: material.subject.semester.major.university.id,
         materialId,
       });
 
       await scoringService.recalculateScore(material.uploaderId);
+
+      // Notify the uploader
+      const univ = material.subject.semester.major.university;
+      const matLink = `/university/${univ.slug}/${material.subject.semester.major.id}/${material.subject.semester.id}/${material.subject.id}/material/${material.id}`;
+      await notificationService.create({
+        userId: material.uploaderId,
+        type: 'UPVOTE',
+        title: 'Your file was upvoted',
+        body: `Someone upvoted "${material.title}"`,
+        link: matLink,
+        actorId: req.user!.userId,
+        materialId,
+      });
 
       res.json({ upvoted: true });
     }

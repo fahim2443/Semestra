@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/auth';
 import { LogOut, User, Search, Trophy, Shield } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import BrandLogo from '@/components/BrandLogo';
+import NotificationBell from '@/components/NotificationBell';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -40,6 +41,7 @@ export default function Navbar() {
                   <span className="hidden sm:inline">Admin</span>
                 </Link>
               )}
+              <NotificationBell />
               <Link href="/profile" className="btn-ghost gap-1.5">
                 <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700 text-xs font-bold dark:bg-brand-900 dark:text-brand-300">
                   {user.displayName?.charAt(0).toUpperCase() || <User className="h-3 w-3" />}

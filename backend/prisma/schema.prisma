@@ -138,6 +138,8 @@ model User {
   commentUpvotes    CommentUpvote[]
   reportsMade       Report[]        @relation("ReportsMade")
   reportsReviewed   Report[]        @relation("ReportsReviewed")
+  notifications     Notification[]  @relation("NotificationsReceived")
+  notificationsSent Notification[]  @relation("NotificationsSent")
 
   @@index([universityId])
   @@index([majorId])
@@ -455,6 +457,35 @@ enum ReportStatus {
   PENDING
   APPROVED    // report accepted, action taken
   DISMISSED   // report rejected
+}
+
+// ─── Notification ─────────────────────────────────────────────────────────────
+
+model Notification {
+  id         String           @id @default(uuid())
+  userId     String                                 // recipient
+  type       NotificationType
+  title      String
+  body       String
+  link       String?                                // frontend URL to navigate to
+  isRead     Boolean          @default(false)
+  actorId    String?                                // who triggered the event
+  materialId String?
+  createdAt  DateTime         @default(now())
+
+  user       User             @relation("NotificationsReceived", fields: [userId], references: [id], onDelete: Cascade)
+  actor      User?            @relation("NotificationsSent", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+enum NotificationType {
+  UPVOTE
+  COMMENT
+  REPLY
+  REQUEST_FULFILLED
+  ROLE_UPDATED
 }
 
 // ─── University Delete Vote ────────────────────────────────────────────────────
