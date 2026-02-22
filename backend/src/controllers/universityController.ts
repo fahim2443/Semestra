@@ -155,6 +155,31 @@ export const universityController = {
     res.json(university);
   },
 
+  // PATCH /:slug/settings — CLASS_REP can update their own university
+  async updateSettings(req: Request, res: Response): Promise<void> {
+    const slug = getStringParam(req.params.slug);
+    const { name, viewAccess, description } = req.body;
+
+    const university = await prisma.university.findUnique({ where: { slug } });
+    if (!university) throw new AppError('University not found', 404);
+
+    // Must be a CLASS_REP belonging to this university
+    if (req.user!.role !== 'CLASS_REP' || req.user!.universityId !== university.id) {
+      throw new AppError('Only a Class Representative of this university can change its settings', 403);
+    }
+
+    const updated = await prisma.university.update({
+      where: { id: university.id },
+      data: {
+        ...(name && { name }),
+        ...(viewAccess && { viewAccess }),
+        ...(description !== undefined && { description }),
+      },
+    });
+
+    res.json(updated);
+  },
+
   // ─── Vote to delete university ──────────────────────────────────
 
   async voteDelete(req: Request, res: Response): Promise<void> {

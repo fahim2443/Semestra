@@ -73,6 +73,8 @@ export const api = {
       request<{ voteCount: number; requiredVotes: number; hasVoted: boolean }>(
         `/universities/${universityId}/vote-delete`
       ),
+    updateSettings: (slug: string, data: { name?: string; viewAccess?: 'PUBLIC' | 'UNIVERSITY_ONLY'; description?: string }) =>
+      request<any>(`/universities/${slug}/settings`, { method: 'PATCH', body: JSON.stringify(data) }),
   },
 
   // Structure

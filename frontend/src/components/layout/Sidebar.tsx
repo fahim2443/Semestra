@@ -112,7 +112,7 @@ export default function Sidebar() {
         <div className="space-y-0.5">
           <NavItem href="/" icon={Home} label="Home" expanded={expanded} active={isActive('/')} onClick={() => setOpen(false)} />
           <NavItem href="/search" icon={Search} label="Search" expanded={expanded} active={isActive('/search')} onClick={() => setOpen(false)} />
-          <NavItem href="/universities" icon={University} label="Universities" expanded={expanded} active={isActive('/universities') || isActive('/university')} onClick={() => setOpen(false)} />
+          <NavItem href="/universities" icon={University} label="Universities" expanded={expanded} active={pathname === '/universities'} onClick={() => setOpen(false)} />
           {user && (
             <NavItem href="/leaderboard" icon={Trophy} label="Leaderboard" expanded={expanded} active={isActive('/leaderboard')} onClick={() => setOpen(false)} />
           )}
@@ -189,18 +189,29 @@ export default function Sidebar() {
               )}
             </div>
 
-            <div className="my-2 border-t border-surface-200 dark:border-surface-800" />
-
-            {/* University Settings */}
-            {user.university && (
-              <NavItem
-                href={`/university/${user.university.slug}`}
-                icon={Settings}
-                label="My University"
-                expanded={expanded}
-                active={isActive(`/university/${user.university.slug}`)}
-                onClick={() => setOpen(false)}
-              />
+            {/* My University – not for admin */}
+            {user.university && user.role !== 'ADMIN' && (
+              <>
+                <div className="my-2 border-t border-surface-200 dark:border-surface-800" />
+                <NavItem
+                  href={`/university/${user.university.slug}`}
+                  icon={University}
+                  label="My University"
+                  expanded={expanded}
+                  active={isActive(`/university/${user.university.slug}`) && !pathname.endsWith('/settings')}
+                  onClick={() => setOpen(false)}
+                />
+                {user.role === 'CLASS_REP' && (
+                  <NavItem
+                    href={`/university/${user.university.slug}/settings`}
+                    icon={Settings}
+                    label="University Settings"
+                    expanded={expanded}
+                    active={pathname.endsWith('/settings')}
+                    onClick={() => setOpen(false)}
+                  />
+                )}
+              </>
             )}
           </>
         )}

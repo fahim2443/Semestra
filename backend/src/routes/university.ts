@@ -10,6 +10,7 @@ router.get('/:slug', optionalAuth, requireUniversityAccess, wrap(universityContr
 router.post('/', authenticate, requireRole('ADMIN'), wrap(universityController.create));
 router.post('/create-group', optionalAuth, wrap(universityController.createGroup));
 router.put('/:id', authenticate, requireRole('ADMIN'), wrap(universityController.update));
+router.patch('/:slug/settings', authenticate, requireRole('CLASS_REP'), wrap(universityController.updateSettings));
 
 // Delete voting
 router.post('/:id/vote-delete', authenticate, wrap(universityController.voteDelete));
