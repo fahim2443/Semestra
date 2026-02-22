@@ -10,10 +10,6 @@ export const requestController = {
       const userId = (req as any).user?.id;
       const user = (req as any).user;
 
-      if (!user?.isVerified) {
-        return res.status(403).json({ error: 'Only verified users can create requests' });
-      }
-
       const { subjectId, title, description, materialType, examType, examYear } = req.body;
       if (!subjectId || !title?.trim()) {
         return res.status(400).json({ error: 'subjectId and title are required' });

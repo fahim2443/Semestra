@@ -421,7 +421,7 @@ export default function SubjectPage() {
                 </button>
               ))}
             </div>
-            {user?.isVerified && (
+            {user && (
               <button onClick={() => setShowRequestForm(true)} className="btn-primary gap-1.5">
                 <MessageSquarePlus className="h-4 w-4" />
                 New Request
@@ -439,7 +439,7 @@ export default function SubjectPage() {
               <p className="text-gray-500 dark:text-surface-400">
                 {requestStatusFilter === 'OPEN' ? 'No open requests yet.' : `No ${requestStatusFilter.toLowerCase()} requests.`}
               </p>
-              {user?.isVerified && requestStatusFilter === 'OPEN' && (
+              {user && requestStatusFilter === 'OPEN' && (
                 <button onClick={() => setShowRequestForm(true)} className="btn-primary mt-4 gap-1.5">
                   <MessageSquarePlus className="h-4 w-4" />
                   Request a material
