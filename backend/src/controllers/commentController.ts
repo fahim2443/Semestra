@@ -15,7 +15,7 @@ export const commentController = {
   async listByMaterial(req: Request, res: Response, next: NextFunction) {
     try {
       const materialId = req.params.materialId as string;
-      const userId = (req as any).user?.id as string | undefined;
+      const userId = (req as any).user?.userId as string | undefined;
 
       // Fetch top-level comments only; replies are nested in
       const comments = await prisma.comment.findMany({
@@ -62,7 +62,7 @@ export const commentController = {
   // POST /api/comments
   async createComment(req: Request, res: Response, next: NextFunction) {
     try {
-      const authorId = (req as any).user?.id as string;
+      const authorId = (req as any).user?.userId as string;
       const { materialId, content, parentId } = req.body;
 
       if (!materialId || !content?.trim()) {
@@ -123,7 +123,7 @@ export const commentController = {
   // POST /api/comments/:commentId/upvote
   async toggleUpvote(req: Request, res: Response, next: NextFunction) {
     try {
-      const userId = (req as any).user?.id as string;
+      const userId = (req as any).user?.userId as string;
       const commentId = req.params.commentId as string;
 
       const comment = await prisma.comment.findUnique({
@@ -166,7 +166,7 @@ export const commentController = {
   // DELETE /api/comments/:commentId
   async deleteComment(req: Request, res: Response, next: NextFunction) {
     try {
-      const userId = (req as any).user?.id as string;
+      const userId = (req as any).user?.userId as string;
       const user = (req as any).user;
       const commentId = req.params.commentId as string;
 
@@ -214,7 +214,7 @@ export const commentController = {
   // PATCH /api/comments/:commentId
   async editComment(req: Request, res: Response, next: NextFunction) {
     try {
-      const userId = (req as any).user?.id as string;
+      const userId = (req as any).user?.userId as string;
       const commentId = req.params.commentId as string;
       const { content } = req.body;
 
