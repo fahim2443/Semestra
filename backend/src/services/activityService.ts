@@ -18,7 +18,9 @@ type LogAction =
   | 'DELETE_UNIVERSITY'
   | 'REQUEST_CREATE'
   | 'REQUEST_FULFILL'
-  | 'REQUEST_CLOSE';
+  | 'REQUEST_CLOSE'
+  | 'COMMENT_CREATE'
+  | 'COMMENT_DELETE';
 
 export const activityService = {
   async log(params: {

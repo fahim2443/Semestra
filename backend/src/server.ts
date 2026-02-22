@@ -18,6 +18,7 @@ import leaderboardRoutes from './routes/leaderboard';
 import adminRoutes from './routes/admin';
 import bookmarkRoutes from './routes/bookmark';
 import requestRoutes from './routes/request';
+import commentRoutes from './routes/comment';
 
 const app = express();
 
@@ -100,6 +101,7 @@ app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/bookmarks', bookmarkRoutes);
 app.use('/api/requests', requestRoutes);
+app.use('/api/comments', commentRoutes);
 
 // ─── Error Handling ────────────────────────────────────────────────
 

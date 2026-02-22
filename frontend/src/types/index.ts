@@ -186,6 +186,28 @@ export interface RequestFulfillment {
   };
 }
 
+export interface Comment {
+  id: string;
+  materialId: string;
+  authorId: string;
+  content: string;
+  parentId: string | null;
+  upvoteCount: number;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  hasUpvoted?: boolean;
+  author?: {
+    id: string;
+    displayName: string;
+    avatarUrl?: string | null;
+    role: string;
+    contributionScore: number;
+  };
+  replies?: Comment[];
+  _count?: { upvotes: number; replies: number };
+}
+
 export type MaterialType =
   | 'LECTURE_NOTE'
   | 'SLIDE'

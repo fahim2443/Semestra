@@ -212,6 +212,26 @@ export const api = {
       }),
   },
 
+  comments: {
+    listByMaterial: (materialId: string) =>
+      request<{ comments: any[]; total: number }>(`/comments/material/${materialId}`),
+
+    create: (data: { materialId: string; content: string; parentId?: string }) =>
+      request<{ comment: any }>('/comments', { method: 'POST', body: JSON.stringify(data) }),
+
+    edit: (commentId: string, content: string) =>
+      request<{ comment: any }>(`/comments/${commentId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ content }),
+      }),
+
+    delete: (commentId: string) =>
+      request<{ message: string }>(`/comments/${commentId}`, { method: 'DELETE' }),
+
+    toggleUpvote: (commentId: string) =>
+      request<{ upvoted: boolean; upvoteCount: number }>(`/comments/${commentId}/upvote`, { method: 'POST' }),
+  },
+
   requests: {
     create: (data: {
       subjectId: string;

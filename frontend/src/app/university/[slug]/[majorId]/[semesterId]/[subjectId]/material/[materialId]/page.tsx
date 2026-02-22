@@ -10,9 +10,10 @@ import {
   Download, ThumbsUp, Clock, Star,
   FileText, History, Activity, Trash2, RotateCcw,
   ExternalLink, Eye, EyeOff, Maximize2, Image as ImageIcon, Bookmark,
+  MessageSquare, Send, Reply, Pencil, X,
 } from 'lucide-react';
 import {
-  MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, DIFFICULTY_LABELS,
+  MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, DIFFICULTY_LABELS, Comment,
 } from '@/types';
 
 export default function MaterialDetailPage() {
@@ -26,13 +27,24 @@ export default function MaterialDetailPage() {
   const [versions, setVersions] = useState<any[]>([]);
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'info' | 'versions' | 'activity'>('info');
+  const [activeTab, setActiveTab] = useState<'info' | 'versions' | 'activity' | 'discussion'>('info');
   const [upvoting, setUpvoting] = useState(false);
   const [savingBookmark, setSavingBookmark] = useState(false);
   const [bookmarkCollections, setBookmarkCollections] = useState<any[]>([]);
   const [selectedCollectionId, setSelectedCollectionId] = useState('');
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
+
+  // Discussion / Comments state
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [commentsTotal, setCommentsTotal] = useState(0);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentText, setCommentText] = useState('');
+  const [replyTo, setReplyTo] = useState<{ id: string; author: string } | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const fetchMaterial = async () => {
     try {
@@ -52,6 +64,20 @@ export default function MaterialDetailPage() {
   };
 
   useEffect(() => { fetchMaterial(); }, [materialId]);
+
+  const fetchComments = async () => {
+    setCommentsLoading(true);
+    try {
+      const res = await api.comments.listByMaterial(materialId);
+      setComments(res.comments);
+      setCommentsTotal(res.total);
+    } catch (err) { console.error(err); }
+    finally { setCommentsLoading(false); }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'discussion') fetchComments();
+  }, [activeTab, materialId]);
 
   useEffect(() => {
     if (!user) {
@@ -164,6 +190,67 @@ export default function MaterialDetailPage() {
     ['CLASS_REP', 'ADMIN'].includes(user.role)
   );
   const isVerified = user?.isVerified;
+
+  const handlePostComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentText.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      await api.comments.create({ materialId, content: commentText });
+      setCommentText('');
+      fetchComments();
+    } catch (err: any) { alert(err.message || 'Failed to post comment'); }
+    finally { setSubmitting(false); }
+  };
+
+  const handlePostReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!replyText.trim() || !replyTo || submitting) return;
+    setSubmitting(true);
+    try {
+      await api.comments.create({ materialId, content: replyText, parentId: replyTo.id });
+      setReplyTo(null);
+      setReplyText('');
+      fetchComments();
+    } catch (err: any) { alert(err.message || 'Failed to post reply'); }
+    finally { setSubmitting(false); }
+  };
+
+  const handleCommentUpvote = async (commentId: string, isReply = false) => {
+    if (!user) return;
+    try {
+      const { upvoted, upvoteCount } = await api.comments.toggleUpvote(commentId);
+      setComments(prev => prev.map(c => {
+        if (c.id === commentId) return { ...c, hasUpvoted: upvoted, upvoteCount };
+        return {
+          ...c,
+          replies: (c.replies || []).map(r =>
+            r.id === commentId ? { ...r, hasUpvoted: upvoted, upvoteCount } : r
+          ),
+        };
+      }));
+    } catch (err) { console.error(err); }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    if (!confirm('Delete this comment?')) return;
+    try {
+      await api.comments.delete(commentId);
+      fetchComments();
+    } catch (err: any) { alert(err.message || 'Failed to delete comment'); }
+  };
+
+  const handleEditSave = async (commentId: string) => {
+    if (!editText.trim()) return;
+    try {
+      await api.comments.edit(commentId, editText);
+      setEditingId(null);
+      fetchComments();
+    } catch (err: any) { alert(err.message || 'Failed to edit comment'); }
+  };
+
+  const canManageComment = (comment: any) =>
+    user && (user.id === comment.authorId || ['ADMIN', 'MODERATOR', 'CLASS_REP'].includes(user.role));
 
   // Unverified users can see material metadata but not access content
   if (user && !isVerified) {
@@ -407,7 +494,7 @@ export default function MaterialDetailPage() {
 
       {/* Tabs */}
       <div className="flex items-center gap-1 border-b border-surface-200 dark:border-surface-700">
-        {(['info', 'versions', 'activity'] as const).map(tab => (
+        {(['info', 'versions', 'activity', 'discussion'] as const).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -418,7 +505,13 @@ export default function MaterialDetailPage() {
             }`}
           >
             {tab === 'versions' ? `Versions (${versions.length})` :
-             tab === 'activity' ? `Activity (${logs.length})` : 'Info'}
+             tab === 'activity' ? `Activity (${logs.length})` :
+             tab === 'discussion' ? (
+               <span className="flex items-center gap-1.5">
+                 <MessageSquare className="h-3.5 w-3.5" />
+                 Discussion{commentsTotal > 0 ? ` (${commentsTotal})` : ''}
+               </span>
+             ) : 'Info'}
           </button>
         ))}
       </div>
@@ -486,6 +579,264 @@ export default function MaterialDetailPage() {
                 </div>
               </div>
             ))
+          )}
+        </div>
+      )}
+
+      {/* ────── Discussion / Q&A tab ────── */}
+      {activeTab === 'discussion' && (
+        <div className="space-y-6">
+          {/* Compose top-level comment */}
+          {user ? (
+            <form onSubmit={handlePostComment} className="flex gap-3">
+              <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <span className="text-xs font-bold text-brand-700 dark:text-brand-300">
+                    {user.displayName?.[0]?.toUpperCase()}
+                  </span>
+                )}
+              </div>
+              <div className="flex-1">
+                <textarea
+                  value={commentText}
+                  onChange={e => setCommentText(e.target.value)}
+                  placeholder="Ask a question or share a thought…"
+                  rows={3}
+                  maxLength={2000}
+                  className="w-full px-3 py-2 text-sm bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+                <div className="flex items-center justify-between mt-1.5">
+                  <span className="text-xs text-gray-400 dark:text-surface-500">{commentText.length}/2000</span>
+                  <button
+                    type="submit"
+                    disabled={!commentText.trim() || submitting}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white rounded-lg transition-colors"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    {submitting ? 'Posting…' : 'Post'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          ) : (
+            <p className="text-sm text-gray-500 dark:text-surface-400">
+              <a href="/auth/login" className="text-brand-600 dark:text-brand-400 hover:underline">Sign in</a> to join the discussion.
+            </p>
+          )}
+
+          {/* Comment list */}
+          {commentsLoading ? (
+            <div className="flex justify-center py-8">
+              <div className="w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : comments.length === 0 ? (
+            <div className="text-center py-10 text-gray-400 dark:text-surface-500">
+              <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              <p className="text-sm">No comments yet. Be the first to start a discussion!</p>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {comments.map(comment => (
+                <div key={comment.id} className="group">
+                  {/* Top-level comment */}
+                  <div className="flex gap-3">
+                    <div className="w-8 h-8 rounded-full bg-surface-200 dark:bg-surface-700 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                      {comment.author?.avatarUrl ? (
+                        <img src={comment.author.avatarUrl} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-xs font-bold text-surface-500">
+                          {comment.author?.displayName?.[0]?.toUpperCase() ?? '?'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-baseline gap-2 mb-1">
+                        <span className="text-sm font-medium text-gray-800 dark:text-surface-100">
+                          {comment.isDeleted ? '[deleted]' : (comment.author?.displayName ?? 'Unknown')}
+                        </span>
+                        <span className="text-xs text-gray-400 dark:text-surface-500">{formatRelativeTime(comment.createdAt)}</span>
+                      </div>
+
+                      {editingId === comment.id ? (
+                        <div>
+                          <textarea
+                            value={editText}
+                            onChange={e => setEditText(e.target.value)}
+                            rows={3}
+                            maxLength={2000}
+                            className="w-full px-3 py-2 text-sm bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
+                          />
+                          <div className="flex gap-2 mt-1.5">
+                            <button onClick={() => handleEditSave(comment.id)} className="text-xs px-2.5 py-1 bg-brand-600 text-white rounded-md hover:bg-brand-700">Save</button>
+                            <button onClick={() => setEditingId(null)} className="text-xs px-2.5 py-1 text-gray-500 hover:text-gray-700 dark:text-surface-400">Cancel</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className={`text-sm ${comment.isDeleted ? 'text-gray-400 dark:text-surface-500 italic' : 'text-gray-700 dark:text-surface-300'}`}>
+                          {comment.isDeleted ? '[This comment has been deleted]' : comment.content}
+                        </p>
+                      )}
+
+                      {!comment.isDeleted && (
+                        <div className="flex items-center gap-3 mt-2">
+                          <button
+                            onClick={() => handleCommentUpvote(comment.id)}
+                            className={`flex items-center gap-1 text-xs transition-colors ${comment.hasUpvoted ? 'text-brand-600 dark:text-brand-400' : 'text-gray-400 hover:text-brand-600 dark:text-surface-500 dark:hover:text-brand-400'}`}
+                          >
+                            <ThumbsUp className="h-3.5 w-3.5" />
+                            {comment.upvoteCount > 0 && comment.upvoteCount}
+                          </button>
+                          {user && !comment.parentId && (
+                            <button
+                              onClick={() => { setReplyTo({ id: comment.id, author: comment.author?.displayName ?? '' }); setReplyText(''); }}
+                              className="flex items-center gap-1 text-xs text-gray-400 hover:text-brand-600 dark:text-surface-500 dark:hover:text-brand-400 transition-colors"
+                            >
+                              <Reply className="h-3.5 w-3.5" />
+                              Reply
+                            </button>
+                          )}
+                          {canManageComment(comment) && (
+                            <>
+                              {user?.id === comment.authorId && (
+                                <button
+                                  onClick={() => { setEditingId(comment.id); setEditText(comment.content); }}
+                                  className="flex items-center gap-1 text-xs text-gray-400 hover:text-amber-500 dark:text-surface-500 transition-colors"
+                                >
+                                  <Pencil className="h-3 w-3" /> Edit
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleDeleteComment(comment.id)}
+                                className="flex items-center gap-1 text-xs text-gray-400 hover:text-red-500 dark:text-surface-500 transition-colors"
+                              >
+                                <Trash2 className="h-3 w-3" /> Delete
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Inline reply form */}
+                      {replyTo?.id === comment.id && (
+                        <form onSubmit={handlePostReply} className="mt-3 flex gap-2">
+                          <div className="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                            {user?.avatarUrl ? (
+                              <img src={user.avatarUrl} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <span className="text-xs font-bold text-brand-700 dark:text-brand-300">
+                                {user?.displayName?.[0]?.toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex-1">
+                            <textarea
+                              value={replyText}
+                              onChange={e => setReplyText(e.target.value)}
+                              placeholder={`Reply to ${replyTo.author}…`}
+                              rows={2}
+                              maxLength={2000}
+                              autoFocus
+                              className="w-full px-3 py-2 text-sm bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
+                            />
+                            <div className="flex gap-2 mt-1.5">
+                              <button
+                                type="submit"
+                                disabled={!replyText.trim() || submitting}
+                                className="flex items-center gap-1 text-xs px-2.5 py-1 bg-brand-600 text-white rounded-md hover:bg-brand-700 disabled:opacity-50"
+                              >
+                                <Send className="h-3 w-3" /> Reply
+                              </button>
+                              <button type="button" onClick={() => setReplyTo(null)} className="text-xs px-2 py-1 text-gray-500 hover:text-gray-700 dark:text-surface-400">
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        </form>
+                      )}
+
+                      {/* Nested replies */}
+                      {(comment.replies ?? []).length > 0 && (
+                        <div className="mt-3 pl-4 border-l-2 border-surface-200 dark:border-surface-700 space-y-4">
+                          {comment.replies!.map(reply => (
+                            <div key={reply.id} className="flex gap-3">
+                              <div className="w-6 h-6 rounded-full bg-surface-200 dark:bg-surface-700 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                                {reply.author?.avatarUrl ? (
+                                  <img src={reply.author.avatarUrl} alt="" className="w-full h-full object-cover" />
+                                ) : (
+                                  <span className="text-xs font-bold text-surface-500">
+                                    {reply.author?.displayName?.[0]?.toUpperCase() ?? '?'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-baseline gap-2 mb-1">
+                                  <span className="text-sm font-medium text-gray-800 dark:text-surface-100">
+                                    {reply.isDeleted ? '[deleted]' : (reply.author?.displayName ?? 'Unknown')}
+                                  </span>
+                                  <span className="text-xs text-gray-400 dark:text-surface-500">{formatRelativeTime(reply.createdAt)}</span>
+                                </div>
+
+                                {editingId === reply.id ? (
+                                  <div>
+                                    <textarea
+                                      value={editText}
+                                      onChange={e => setEditText(e.target.value)}
+                                      rows={2}
+                                      maxLength={2000}
+                                      className="w-full px-3 py-2 text-sm bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
+                                    />
+                                    <div className="flex gap-2 mt-1.5">
+                                      <button onClick={() => handleEditSave(reply.id)} className="text-xs px-2.5 py-1 bg-brand-600 text-white rounded-md hover:bg-brand-700">Save</button>
+                                      <button onClick={() => setEditingId(null)} className="text-xs px-2.5 py-1 text-gray-500 hover:text-gray-700 dark:text-surface-400">Cancel</button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <p className={`text-sm ${reply.isDeleted ? 'text-gray-400 dark:text-surface-500 italic' : 'text-gray-700 dark:text-surface-300'}`}>
+                                    {reply.isDeleted ? '[This comment has been deleted]' : reply.content}
+                                  </p>
+                                )}
+
+                                {!reply.isDeleted && (
+                                  <div className="flex items-center gap-3 mt-2">
+                                    <button
+                                      onClick={() => handleCommentUpvote(reply.id, true)}
+                                      className={`flex items-center gap-1 text-xs transition-colors ${reply.hasUpvoted ? 'text-brand-600 dark:text-brand-400' : 'text-gray-400 hover:text-brand-600 dark:text-surface-500 dark:hover:text-brand-400'}`}
+                                    >
+                                      <ThumbsUp className="h-3.5 w-3.5" />
+                                      {reply.upvoteCount > 0 && reply.upvoteCount}
+                                    </button>
+                                    {canManageComment(reply) && (
+                                      <>
+                                        {user?.id === reply.authorId && (
+                                          <button
+                                            onClick={() => { setEditingId(reply.id); setEditText(reply.content); }}
+                                            className="flex items-center gap-1 text-xs text-gray-400 hover:text-amber-500 dark:text-surface-500 transition-colors"
+                                          >
+                                            <Pencil className="h-3 w-3" /> Edit
+                                          </button>
+                                        )}
+                                        <button
+                                          onClick={() => handleDeleteComment(reply.id)}
+                                          className="flex items-center gap-1 text-xs text-gray-400 hover:text-red-500 dark:text-surface-500 transition-colors"
+                                        >
+                                          <Trash2 className="h-3 w-3" /> Delete
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
