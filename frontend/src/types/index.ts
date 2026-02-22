@@ -144,6 +144,48 @@ export interface PaginatedResponse<T> {
   };
 }
 
+export type RequestStatus = 'OPEN' | 'FULFILLED' | 'CLOSED';
+
+export interface MaterialRequest {
+  id: string;
+  subjectId: string;
+  requesterId: string;
+  title: string;
+  description?: string | null;
+  materialType?: MaterialType | null;
+  examType?: ExamType | null;
+  examYear?: number | null;
+  status: RequestStatus;
+  closedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  requester?: { id: string; displayName: string; avatarUrl?: string | null };
+  fulfillments?: RequestFulfillment[];
+  _count?: { fulfillments: number };
+  subject?: {
+    id: string;
+    name: string;
+    code: string;
+    semester?: { name: string; major?: { name: string; university?: { name: string; slug: string } } };
+  };
+}
+
+export interface RequestFulfillment {
+  id: string;
+  requestId: string;
+  materialId: string;
+  fulfillerId: string;
+  createdAt: string;
+  material?: {
+    id: string;
+    title: string;
+    materialType: MaterialType;
+    fileUrl: string;
+    originalFileName: string;
+    uploader?: { id: string; displayName: string };
+  };
+}
+
 export type MaterialType =
   | 'LECTURE_NOTE'
   | 'SLIDE'

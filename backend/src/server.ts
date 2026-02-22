@@ -17,6 +17,7 @@ import searchRoutes from './routes/search';
 import leaderboardRoutes from './routes/leaderboard';
 import adminRoutes from './routes/admin';
 import bookmarkRoutes from './routes/bookmark';
+import requestRoutes from './routes/request';
 
 const app = express();
 
@@ -98,6 +99,7 @@ app.use('/api/search', searchRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/bookmarks', bookmarkRoutes);
+app.use('/api/requests', requestRoutes);
 
 // ─── Error Handling ────────────────────────────────────────────────
 

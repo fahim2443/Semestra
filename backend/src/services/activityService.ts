@@ -15,7 +15,10 @@ type LogAction =
   | 'DELETE_SEMESTER'
   | 'DELETE_SUBJECT'
   | 'DELETE_UNIVERSITY_VOTE'
-  | 'DELETE_UNIVERSITY';
+  | 'DELETE_UNIVERSITY'
+  | 'REQUEST_CREATE'
+  | 'REQUEST_FULFILL'
+  | 'REQUEST_CLOSE';
 
 export const activityService = {
   async log(params: {

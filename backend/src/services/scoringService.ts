@@ -42,11 +42,16 @@ export const scoringService = {
     }
     const tagCompletenessRatio = uploadCount > 0 ? tagCompleteCount / uploadCount : 0;
 
+    const fulfillmentCount = await prisma.requestFulfillment.count({
+      where: { fulfillerId: userId },
+    });
+
     const score =
       uploadCount * config.scoring.uploadWeight +
       totalUpvotes * config.scoring.upvoteWeight +
       totalDownloads * config.scoring.downloadWeight +
-      tagCompletenessRatio * config.scoring.tagCompletenessWeight * uploadCount;
+      tagCompletenessRatio * config.scoring.tagCompletenessWeight * uploadCount +
+      fulfillmentCount * config.scoring.fulfillmentWeight;
 
     await prisma.user.update({
       where: { id: userId },

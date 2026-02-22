@@ -212,6 +212,42 @@ export const api = {
       }),
   },
 
+  requests: {
+    create: (data: {
+      subjectId: string;
+      title: string;
+      description?: string;
+      materialType?: string;
+      examType?: string;
+      examYear?: number;
+    }) => request<any>('/requests', { method: 'POST', body: JSON.stringify(data) }),
+
+    listBySubject: (subjectId: string, params?: { status?: string; page?: number; limit?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.status) q.set('status', params.status);
+      if (params?.page) q.set('page', String(params.page));
+      if (params?.limit) q.set('limit', String(params.limit));
+      const qs = q.toString();
+      return request<any>(`/requests/subject/${subjectId}${qs ? `?${qs}` : ''}`);
+    },
+
+    getMy: (params?: { status?: string; page?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.status) q.set('status', params.status);
+      if (params?.page) q.set('page', String(params.page));
+      return request<any>(`/requests/my?${q.toString()}`);
+    },
+
+    fulfill: (requestId: string, materialId: string) =>
+      request<any>(`/requests/${requestId}/fulfill`, {
+        method: 'POST',
+        body: JSON.stringify({ materialId }),
+      }),
+
+    close: (requestId: string) =>
+      request<any>(`/requests/${requestId}/close`, { method: 'PATCH' }),
+  },
+
   bookmarks: {
     listCollections: () => request<any[]>('/bookmarks/collections'),
     createCollection: (data: { name: string; description?: string }) =>

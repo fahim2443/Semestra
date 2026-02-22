@@ -37,6 +37,7 @@ export const config = {
     upvoteWeight: parseFloat(process.env.SCORE_WEIGHT_UPVOTE || '2'),
     downloadWeight: parseFloat(process.env.SCORE_WEIGHT_DOWNLOAD || '0.5'),
     tagCompletenessWeight: parseFloat(process.env.SCORE_WEIGHT_TAG_COMPLETENESS || '5'),
+    fulfillmentWeight: parseFloat(process.env.SCORE_WEIGHT_FULFILLMENT || '15'),
   },
 
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
