@@ -5,11 +5,10 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { useSidebar } from './SidebarContext';
 import { api } from '@/lib/api';
-import ThemeToggle from '@/components/ThemeToggle';
 import { useEffect, useState } from 'react';
 import {
   Home, Search, University, Trophy, Shield, User,
-  Bookmark, FolderOpen, LogOut, ChevronRight, ChevronLeft,
+  Bookmark, FolderOpen, ChevronRight, ChevronLeft,
   ChevronDown, Settings, X, BookMarked,
 } from 'lucide-react';
 
@@ -65,7 +64,7 @@ function NavItem({
 }
 
 export default function Sidebar() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { open, expanded, setOpen, toggleExpanded } = useSidebar();
   const pathname = usePathname();
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -208,46 +207,20 @@ export default function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="flex-shrink-0 border-t border-surface-200 dark:border-surface-800 p-2 space-y-1">
-        {/* Theme toggle row */}
-        <div className={`flex items-center rounded-xl px-3 py-2 ${expanded ? 'justify-between' : 'justify-center'}`}>
-          {expanded && <span className="text-xs text-surface-500 dark:text-surface-400">Theme</span>}
-          <ThemeToggle />
-        </div>
-
-        {/* User info + logout */}
-        {user && (
-          <div className={`flex items-center gap-2 rounded-xl px-3 py-2 ${expanded ? '' : 'justify-center'}`}>
-            <Link href="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2 flex-1 min-w-0 group">
-              <div className="h-7 w-7 flex-shrink-0 flex items-center justify-center rounded-full bg-brand-100 text-brand-700 text-xs font-bold dark:bg-brand-900 dark:text-brand-300 group-hover:ring-2 ring-brand-300 transition-all">
-                {user.displayName?.charAt(0).toUpperCase() || <User className="h-3 w-3" />}
-              </div>
-              {expanded && (
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-surface-800 dark:text-surface-200 truncate">{user.displayName}</p>
-                  <p className="text-xs text-surface-400 dark:text-surface-500 truncate">{user.role}</p>
-                </div>
-              )}
+      {!user && (
+        <div className="flex-shrink-0 border-t border-surface-200 dark:border-surface-800 p-2">
+          {expanded ? (
+            <div className="flex gap-1.5 px-1">
+              <Link href="/auth/login" onClick={() => setOpen(false)} className="btn-ghost flex-1 text-center text-xs py-1.5">Log in</Link>
+              <Link href="/auth/register" onClick={() => setOpen(false)} className="btn-primary flex-1 text-center text-xs py-1.5">Sign up</Link>
+            </div>
+          ) : (
+            <Link href="/auth/login" onClick={() => setOpen(false)} className="flex justify-center py-2 text-surface-500 hover:text-surface-900 dark:hover:text-surface-100">
+              <User className="h-5 w-5" />
             </Link>
-            {expanded && (
-              <button
-                onClick={logout}
-                title="Logout"
-                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 transition-colors"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        )}
-
-        {!user && expanded && (
-          <div className="flex gap-1.5 px-1">
-            <Link href="/auth/login" onClick={() => setOpen(false)} className="btn-ghost flex-1 text-center text-xs py-1.5">Log in</Link>
-            <Link href="/auth/register" onClick={() => setOpen(false)} className="btn-primary flex-1 text-center text-xs py-1.5">Sign up</Link>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
-import { LogOut, User, Search, Trophy, Shield, Menu } from 'lucide-react';
+import { LogOut, User, Shield, Menu } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import BrandLogo from '@/components/BrandLogo';
 import NotificationBell from '@/components/NotificationBell';
@@ -33,20 +33,8 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-1">
-          <Link href="/search" className="btn-ghost gap-1.5">
-            <Search className="h-4 w-4" />
-            <span className="hidden sm:inline">Search</span>
-          </Link>
-
           {user ? (
             <>
-              <Link
-                href="/leaderboard"
-                className="btn-ghost gap-1.5"
-              >
-                <Trophy className="h-4 w-4" />
-                <span className="hidden sm:inline">Leaderboard</span>
-              </Link>
               {user.role === 'ADMIN' && (
                 <Link href="/admin" className="btn-ghost gap-1.5 text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300">
                   <Shield className="h-4 w-4" />
