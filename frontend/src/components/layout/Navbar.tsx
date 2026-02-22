@@ -2,23 +2,35 @@
 
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
-import { LogOut, User, Search, Trophy, Shield } from 'lucide-react';
+import { LogOut, User, Search, Trophy, Shield, Menu } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import BrandLogo from '@/components/BrandLogo';
 import NotificationBell from '@/components/NotificationBell';
+import { useSidebar } from './SidebarContext';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { toggleOpen } = useSidebar();
 
   return (
     <nav className="sticky top-0 z-50 border-b border-surface-200/80 bg-white/80 backdrop-blur-xl dark:border-surface-800/80 dark:bg-surface-950/80">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
-        <Link href="/" className="text-lg font-bold text-brand-600 dark:text-brand-400 transition-colors">
-          <BrandLogo
-            imageSize={56}
-            textClassName="text-lg font-bold text-brand-600 dark:text-brand-400"
-          />
-        </Link>
+      <div className="mx-auto flex h-14 max-w-full items-center justify-between px-4 sm:px-6">
+        <div className="flex items-center gap-2">
+          {/* Hamburger – mobile only */}
+          <button
+            onClick={toggleOpen}
+            className="lg:hidden btn-ghost p-2"
+            aria-label="Open menu"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <Link href="/" className="text-lg font-bold text-brand-600 dark:text-brand-400 transition-colors">
+            <BrandLogo
+              imageSize={56}
+              textClassName="text-lg font-bold text-brand-600 dark:text-brand-400"
+            />
+          </Link>
+        </div>
 
         <div className="flex items-center gap-1">
           <Link href="/search" className="btn-ghost gap-1.5">

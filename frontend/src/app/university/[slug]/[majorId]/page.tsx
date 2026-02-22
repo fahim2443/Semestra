@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { Calendar, Plus, X, Trash2, Download } from 'lucide-react';
 import { canContributeToUniversity, canDelete } from '@/lib/permissions';
+import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
 
 export default function MajorPage() {
   const { slug, majorId } = useParams<{ slug: string; majorId: string }>();
@@ -107,9 +108,12 @@ export default function MajorPage() {
         { label: major?.name || '' },
       ]} />
 
-      <h1 className="text-3xl font-bold text-gray-900 dark:text-surface-50">
-        {major?.name} <span className="text-gray-400 dark:text-surface-500 font-normal text-xl">({major?.code})</span>
-      </h1>
+      <div className="flex items-center gap-3">
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-surface-50">
+          {major?.name} <span className="text-gray-400 dark:text-surface-500 font-normal text-xl">({major?.code})</span>
+        </h1>
+        {major?.id && <FolderBookmarkButton itemType="MAJOR" itemId={major.id} />}
+      </div>
 
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-surface-50 flex items-center gap-2">
@@ -187,6 +191,9 @@ export default function MajorPage() {
                   {sem._count?.subjects || 0} subjects
                 </div>
               </Link>
+              <div className="absolute top-2 left-2">
+                <FolderBookmarkButton itemType="SEMESTER" itemId={sem.id} compact />
+              </div>
               {userCanDelete && (
                 <button
                   onClick={() => handleDeleteSemester(sem.id, sem.name)}

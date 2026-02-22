@@ -25,6 +25,7 @@ model University {
   users           User[]
   activityLogs    ActivityLog[]
   deleteVotes     UniversityDeleteVote[]
+  bookmarks       Bookmark[]
 
   @@index([slug])
   @@index([emailDomain])
@@ -48,6 +49,7 @@ model Major {
   university    University @relation(fields: [universityId], references: [id], onDelete: Cascade)
   semesters     Semester[]
   users         User[]
+  bookmarks     Bookmark[]
 
   @@unique([universityId, code])
   @@index([universityId])
@@ -65,6 +67,7 @@ model Semester {
 
   major     Major    @relation(fields: [majorId], references: [id], onDelete: Cascade)
   subjects  Subject[]
+  bookmarks Bookmark[]
 
   @@unique([majorId, number])
   @@index([majorId])
@@ -84,6 +87,7 @@ model Subject {
   materials   Material[]
   topics      Topic[]
   requests    MaterialRequest[]
+  bookmarks   Bookmark[]
 
   @@unique([semesterId, code])
   @@index([semesterId])
@@ -315,21 +319,48 @@ model BookmarkCollection {
   @@index([userId])
 }
 
+enum BookmarkItemType {
+  MATERIAL
+  UNIVERSITY
+  MAJOR
+  SEMESTER
+  SUBJECT
+}
+
 model Bookmark {
-  id            String   @id @default(uuid())
+  id            String           @id @default(uuid())
   userId        String
-  materialId    String
+  itemType      BookmarkItemType @default(MATERIAL)
   collectionId  String
-  createdAt     DateTime @default(now())
+  createdAt     DateTime         @default(now())
+
+  // Exactly one of these will be set depending on itemType
+  materialId    String?
+  universityId  String?
+  majorId       String?
+  semesterId    String?
+  subjectId     String?
 
   user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  material      Material           @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  material      Material?          @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  university    University?        @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  major         Major?             @relation(fields: [majorId], references: [id], onDelete: Cascade)
+  semester      Semester?          @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  subject       Subject?           @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   collection    BookmarkCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
 
   @@unique([userId, materialId, collectionId])
+  @@unique([userId, universityId, collectionId])
+  @@unique([userId, majorId, collectionId])
+  @@unique([userId, semesterId, collectionId])
+  @@unique([userId, subjectId, collectionId])
   @@index([userId])
   @@index([materialId])
   @@index([collectionId])
+  @@index([semesterId])
+  @@index([subjectId])
+  @@index([majorId])
+  @@index([universityId])
 }
 
 // ─── Comment / Q&A ───────────────────────────────────────────────────────────

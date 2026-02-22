@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, MaterialType, ExamType, MaterialRequest } from '@/types';
 import { canContributeToUniversity } from '@/lib/permissions';
+import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
 
 type SortOption = 'createdAt' | 'downloads' | 'upvotes' | 'examRelevance';
 
@@ -202,9 +203,12 @@ export default function SubjectPage() {
       ]} />
 
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-surface-50">{subject.name}</h1>
-          <p className="text-gray-400 dark:text-surface-500 mt-0.5">{subject.code} · {subject._count?.materials || 0} materials</p>
+        <div className="flex items-start gap-3">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-surface-50">{subject.name}</h1>
+            <p className="text-gray-400 dark:text-surface-500 mt-0.5">{subject.code} · {subject._count?.materials || 0} materials</p>
+          </div>
+          <FolderBookmarkButton itemType="SUBJECT" itemId={subjectId} className="mt-1" />
         </div>
         <div className="flex items-center gap-2">
           {user?.isVerified && (

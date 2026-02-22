@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import {
   User, TrendingUp, FileText, ThumbsUp,
   Download, LogOut, Mail, Calendar, Building2, Globe, Bookmark, FolderPlus, Trash2,
+  FolderOpen, BookOpen, GraduationCap, University,
 } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import MaterialCard from '@/components/material/MaterialCard';
@@ -19,6 +20,7 @@ export default function ProfilePage() {
   const [collections, setCollections] = useState<BookmarkCollection[]>([]);
   const [selectedCollectionId, setSelectedCollectionId] = useState('');
   const [collectionMaterials, setCollectionMaterials] = useState<any[]>([]);
+  const [collectionFolders, setCollectionFolders] = useState<any[]>([]);
   const [newCollectionName, setNewCollectionName] = useState('');
   const [creatingCollection, setCreatingCollection] = useState(false);
   const [collectionLoading, setCollectionLoading] = useState(false);
@@ -70,11 +72,13 @@ export default function ProfilePage() {
     (async () => {
       setCollectionLoading(true);
       try {
-        const res = await api.bookmarks.getCollectionMaterials(selectedCollectionId);
+        const res = await api.bookmarks.getCollectionItems(selectedCollectionId);
         setCollectionMaterials(res.materials || []);
+        setCollectionFolders(res.folderBookmarks || []);
       } catch (err) {
         console.error(err);
         setCollectionMaterials([]);
+        setCollectionFolders([]);
       } finally {
         setCollectionLoading(false);
       }
@@ -132,6 +136,21 @@ export default function ProfilePage() {
     }
   };
 
+  const handleRemoveFolderFromCollection = async (itemType: string, itemId: string) => {
+    if (!selectedCollectionId) return;
+    try {
+      await api.bookmarks.toggleFolder(itemType, itemId, selectedCollectionId);
+      setCollectionFolders((prev) => prev.filter((f) => f.item.id !== itemId));
+      setCollections((prev) => prev.map((c) =>
+        c.id === selectedCollectionId
+          ? { ...c, _count: { bookmarks: Math.max(0, (c._count?.bookmarks || 1) - 1) } }
+          : c
+      ));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   if (!user) return null;
 
   return (
@@ -168,7 +187,7 @@ export default function ProfilePage() {
               </div>
             )}
           </div>
-          <button onClick={() => { logout(); router.replace('/'); }} className="btn-ghost text-red-500 dark:text-red-400 gap-1.5 flex-shrink-0">
+          <button onClick={() => { logout(); }} className="btn-ghost text-red-500 dark:text-red-400 gap-1.5 flex-shrink-0">
             <LogOut className="h-4 w-4" /> Logout
           </button>
         </div>
@@ -279,28 +298,81 @@ export default function ProfilePage() {
                     <div key={i} className="h-40 bg-surface-100 dark:bg-surface-800 rounded-xl animate-pulse" />
                   ))}
                 </div>
-              ) : collectionMaterials.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {collectionMaterials.map((m) => {
-                    const basePath = m.subject?.semester?.major?.university?.slug
-                      ? `/university/${m.subject.semester.major.university.slug}/${m.subject.semester.major.id}/${m.subject.semester.id}/${m.subject.id}`
-                      : undefined;
-
-                    return (
-                      <div key={m.id} className="space-y-2">
-                        <MaterialCard material={m} basePath={basePath} />
-                        <button
-                          onClick={() => handleRemoveFromCollection(m.id)}
-                          className="btn-ghost text-red-500 dark:text-red-400 text-xs"
-                        >
-                          Remove from collection
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
+              ) : collectionMaterials.length === 0 && collectionFolders.length === 0 ? (
+                <div className="text-sm text-gray-400 dark:text-surface-500">Nothing in this collection yet.</div>
               ) : (
-                <div className="text-sm text-gray-400 dark:text-surface-500">No materials in this collection yet.</div>
+                <div className="space-y-4">
+                  {/* Folder bookmarks */}
+                  {collectionFolders.length > 0 && (
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-surface-500 dark:text-surface-400 mb-2">
+                        Saved Folders ({collectionFolders.length})
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {collectionFolders.map((fb: any) => {
+                          const iconMap: Record<string, React.ElementType> = {
+                            UNIVERSITY: University,
+                            MAJOR: GraduationCap,
+                            SEMESTER: Calendar,
+                            SUBJECT: BookOpen,
+                          };
+                          const Icon = iconMap[fb.itemType] || FolderOpen;
+                          return (
+                            <div key={fb.bookmarkId} className="card flex items-center justify-between gap-2 py-2.5 px-3">
+                              <a href={fb.item.href} className="flex items-center gap-2 flex-1 min-w-0 hover:text-brand-600 dark:hover:text-brand-400 transition-colors">
+                                <Icon className="h-4 w-4 flex-shrink-0 text-amber-500" />
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium text-gray-900 dark:text-surface-50 truncate">{fb.item.name}</p>
+                                  {(fb.item.semesterName || fb.item.majorName || fb.item.universityName) && (
+                                    <p className="text-xs text-gray-400 dark:text-surface-500 truncate">
+                                      {[fb.item.universityName, fb.item.majorName, fb.item.semesterName].filter(Boolean).join(' › ')}
+                                    </p>
+                                  )}
+                                </div>
+                              </a>
+                              <button
+                                onClick={() => handleRemoveFolderFromCollection(fb.itemType, fb.item.id)}
+                                className="p-1 rounded-md text-gray-300 hover:text-red-500 dark:text-surface-600 dark:hover:text-red-400 transition-colors flex-shrink-0"
+                                title="Remove"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Material bookmarks */}
+                  {collectionMaterials.length > 0 && (
+                    <div>
+                      {collectionFolders.length > 0 && (
+                        <h3 className="text-xs font-semibold uppercase tracking-wide text-surface-500 dark:text-surface-400 mb-2">
+                          Materials ({collectionMaterials.length})
+                        </h3>
+                      )}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {collectionMaterials.map((m) => {
+                          const basePath = m.subject?.semester?.major?.university?.slug
+                            ? `/university/${m.subject.semester.major.university.slug}/${m.subject.semester.major.id}/${m.subject.semester.id}/${m.subject.id}`
+                            : undefined;
+                          return (
+                            <div key={m.id} className="space-y-2">
+                              <MaterialCard material={m} basePath={basePath} />
+                              <button
+                                onClick={() => handleRemoveFromCollection(m.id)}
+                                className="btn-ghost text-red-500 dark:text-red-400 text-xs"
+                              >
+                                Remove from collection
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           )}

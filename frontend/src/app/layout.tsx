@@ -3,6 +3,8 @@ import './globals.css';
 import { AuthProvider } from '@/lib/auth';
 import ThemeProvider from '@/components/ThemeProvider';
 import Navbar from '@/components/layout/Navbar';
+import Sidebar from '@/components/layout/Sidebar';
+import { SidebarProvider } from '@/components/layout/SidebarContext';
 import VerificationBanner from '@/components/VerificationBanner';
 
 export const metadata: Metadata = {
@@ -21,13 +23,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen bg-white dark:bg-surface-950 transition-colors">
         <ThemeProvider>
           <AuthProvider>
-            <div className="relative min-h-screen">
-              <Navbar />
-              <main className="mx-auto max-w-7xl px-4 sm:px-6 py-6">
-                <VerificationBanner />
-                {children}
-              </main>
-            </div>
+            <SidebarProvider>
+              <div className="flex flex-col min-h-screen">
+                <Navbar />
+                <div className="flex flex-1">
+                  <Sidebar />
+                  <main className="flex-1 min-w-0 px-4 sm:px-6 py-6">
+                    <div className="mx-auto max-w-6xl">
+                      <VerificationBanner />
+                      {children}
+                    </div>
+                  </main>
+                </div>
+              </div>
+            </SidebarProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

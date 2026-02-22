@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { BookOpen, Plus, X, Trash2, Download } from 'lucide-react';
 import { canContributeToUniversity, canDelete } from '@/lib/permissions';
+import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
 
 export default function SemesterPage() {
   const { slug, majorId, semesterId } = useParams<{ slug: string; majorId: string; semesterId: string }>();
@@ -107,7 +108,10 @@ export default function SemesterPage() {
         { label: meta.semester?.name || '' },
       ]} />
 
-      <h1 className="text-3xl font-bold text-gray-900 dark:text-surface-50">{meta.semester?.name}</h1>
+      <div className="flex items-center gap-3">
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-surface-50">{meta.semester?.name}</h1>
+        {meta.semester?.id && <FolderBookmarkButton itemType="SEMESTER" itemId={meta.semester.id} />}
+      </div>
 
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-surface-50 flex items-center gap-2">
@@ -196,6 +200,9 @@ export default function SemesterPage() {
                   </div>
                 </div>
               </Link>
+              <div className="absolute top-3 right-10">
+                <FolderBookmarkButton itemType="SUBJECT" itemId={subj.id} compact />
+              </div>
               {userCanDelete && (
                 <button
                   onClick={() => handleDeleteSubject(subj.id, subj.name)}

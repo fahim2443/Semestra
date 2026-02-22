@@ -54,7 +54,7 @@ export const notificationController = {
   async markRead(req: Request, res: Response, next: NextFunction) {
     try {
       const userId = (req as any).user?.userId as string;
-      const { id } = req.params;
+      const id = req.params.id as string;
 
       const notification = await prisma.notification.findUnique({ where: { id } });
       if (!notification || notification.userId !== userId) {
@@ -92,7 +92,7 @@ export const notificationController = {
   async remove(req: Request, res: Response, next: NextFunction) {
     try {
       const userId = (req as any).user?.userId as string;
-      const { id } = req.params;
+      const id = req.params.id as string;
 
       const notification = await prisma.notification.findUnique({ where: { id } });
       if (!notification || notification.userId !== userId) {

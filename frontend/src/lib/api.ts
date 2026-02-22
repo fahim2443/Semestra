@@ -286,13 +286,22 @@ export const api = {
       }),
     getCollectionMaterials: (collectionId: string) =>
       request<{ collection: any; bookmarks: any[]; materials: any[] }>(`/bookmarks/collections/${collectionId}/materials`),
+    getCollectionItems: (collectionId: string) =>
+      request<{ collection: any; materials: any[]; folderBookmarks: any[]; totalCount: number }>(`/bookmarks/collections/${collectionId}/items`),
     toggle: (materialId: string, collectionId?: string) =>
       request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle', {
         method: 'POST',
         body: JSON.stringify({ materialId, collectionId }),
       }),
+    toggleFolder: (itemType: string, itemId: string, collectionId?: string) =>
+      request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle-folder', {
+        method: 'POST',
+        body: JSON.stringify({ itemType, itemId, collectionId }),
+      }),
     getMaterialStatus: (materialId: string) =>
       request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/material/${materialId}/status`),
+    getFolderStatus: (itemType: string, itemId: string) =>
+      request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/folder/${itemType}/${itemId}/status`),
   },
 
   reports: {
