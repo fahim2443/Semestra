@@ -6,12 +6,11 @@ import type { User } from '@/types';
  * Gmail user (no university)  → view + download public groups only
  * STUDENT (verified, with uni) → create structure, upload materials, no delete
  * CLASS_REP                    → everything STUDENT can + delete files/folders
- * ADMIN                        → everything CLASS_REP can + manage university settings
- * SUPER_ADMIN                  → everything, system-wide
+ * ADMIN                        → highest role, full control across all universities
  */
 
-const DELETE_ROLES = ['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'] as const;
-const ELEVATED_ROLES = ['CLASS_REP', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'] as const;
+const DELETE_ROLES = ['CLASS_REP', 'ADMIN'] as const;
+const ELEVATED_ROLES = ['CLASS_REP', 'MODERATOR', 'ADMIN'] as const;
 
 /** User belongs to a university (not a Gmail-only viewer). */
 export function hasUniversity(user: User | null | undefined): boolean {
@@ -41,7 +40,7 @@ export function isElevated(user: User | null | undefined): boolean {
 
 /** User can manage university settings. */
 export function canManageUniversity(user: User | null | undefined): boolean {
-  return !!user && ['ADMIN', 'SUPER_ADMIN'].includes(user.role);
+  return !!user && user.role === 'ADMIN';
 }
 
 /** Check if the user belongs to the given university. */
@@ -52,6 +51,6 @@ export function belongsToUniversity(user: User | null | undefined, universityId:
 /** User can create/upload within a specific university. */
 export function canContributeToUniversity(user: User | null | undefined, universityId: string): boolean {
   if (!user || !user.isVerified) return false;
-  if (user.role === 'SUPER_ADMIN') return true;
+  if (user.role === 'ADMIN') return true;
   return user.university?.id === universityId;
 }

@@ -48,6 +48,11 @@ export const api = {
       request<{ exists: boolean; university: { name: string; slug: string; viewAccess: string } | null; domain: string }>(
         `/auth/check-domain?domain=${encodeURIComponent(domain)}`
       ),
+    setMajor: (majorId: string) =>
+      request<{ message: string; major: { id: string; name: string; code: string } }>(
+        '/auth/major',
+        { method: 'PATCH', body: JSON.stringify({ majorId }) }
+      ),
   },
 
   // Universities
@@ -90,6 +95,51 @@ export const api = {
       request<any>(`/structure/semesters/${semesterId}`, { method: 'DELETE' }),
     deleteSubject: (subjectId: string) =>
       request<any>(`/structure/subjects/${subjectId}`, { method: 'DELETE' }),
+    downloadMajor: async (majorId: string, accessToken: string) => {
+      const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+      const res = await fetch(`${'/api'}/structure/majors/${majorId}/download`, { headers });
+      if (!res.ok) throw new Error('Download failed: ' + res.statusText);
+      
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'major.zip';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    },
+    downloadSemester: async (semesterId: string, accessToken: string) => {
+      const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+      const res = await fetch(`${'/api'}/structure/semesters/${semesterId}/download`, { headers });
+      if (!res.ok) throw new Error('Download failed: ' + res.statusText);
+      
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'semester.zip';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    },
+    downloadSubject: async (subjectId: string, accessToken: string) => {
+      const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+      const res = await fetch(`${'/api'}/structure/subjects/${subjectId}/download`, { headers });
+      if (!res.ok) throw new Error('Download failed: ' + res.statusText);
+      
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'subject.zip';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    },
   },
 
   // Materials
@@ -131,7 +181,61 @@ export const api = {
   leaderboard: {
     get: (universityId: string, limit?: number) =>
       request<any>(`/leaderboard/${universityId}${limit ? `?limit=${limit}` : ''}`),
+    getGlobal: (limit?: number) =>
+      request<any>(`/leaderboard/global${limit ? `?limit=${limit}` : ''}`),
     getUniversityLogs: (universityId: string) =>
       request<any>(`/leaderboard/${universityId}/logs`),
+  },
+
+  // Public profile
+  publicProfile: {
+    get: (userId: string) => request<any>(`/auth/profile/${userId}`),
+  },
+
+  admin: {
+    listUsers: (params?: { page?: number; limit?: number; search?: string; universityId?: string }) => {
+      const q = new URLSearchParams();
+      if (params?.page) q.set('page', String(params.page));
+      if (params?.limit) q.set('limit', String(params.limit));
+      if (params?.search) q.set('search', params.search);
+      if (params?.universityId) q.set('universityId', params.universityId);
+      return request<any>(`/admin/users?${q.toString()}`);
+    },
+    updateUserRole: (userId: string, role: string) =>
+      request<any>(`/admin/users/${userId}/role`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      }),
+    toggleVerified: (userId: string) =>
+      request<any>(`/admin/users/${userId}/verified`, {
+        method: 'PATCH',
+      }),
+  },
+
+  bookmarks: {
+    listCollections: () => request<any[]>('/bookmarks/collections'),
+    createCollection: (data: { name: string; description?: string }) =>
+      request<any>('/bookmarks/collections', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    updateCollection: (collectionId: string, data: { name?: string; description?: string | null }) =>
+      request<any>(`/bookmarks/collections/${collectionId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    deleteCollection: (collectionId: string) =>
+      request<{ message: string }>(`/bookmarks/collections/${collectionId}`, {
+        method: 'DELETE',
+      }),
+    getCollectionMaterials: (collectionId: string) =>
+      request<{ collection: any; bookmarks: any[]; materials: any[] }>(`/bookmarks/collections/${collectionId}/materials`),
+    toggle: (materialId: string, collectionId?: string) =>
+      request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle', {
+        method: 'POST',
+        body: JSON.stringify({ materialId, collectionId }),
+      }),
+    getMaterialStatus: (materialId: string) =>
+      request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/material/${materialId}/status`),
   },
 };

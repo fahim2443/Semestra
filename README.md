@@ -23,7 +23,6 @@ A comprehensive, scalable web-based academic material sharing platform for unive
 
 ### Contribution System
 - **Weighted Scoring** — `(uploads × 10) + (upvotes × 2) + (downloads × 0.5) + (tag completeness bonus)`
-- **Verified Uploader Badge** — Awarded at contribution score ≥ 50
 - **Per-University Leaderboard** — Top contributors ranked by score with activity logs
 
 ### Material Features
@@ -227,10 +226,21 @@ This runs both servers concurrently:
 | GET | `/api/leaderboard/user/:userId/logs` | Required | User activity logs |
 | GET | `/api/leaderboard/user/me/logs` | Required | Current user's activity logs |
 
+### Bookmarks
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/bookmarks/collections` | Required | List my bookmark collections |
+| POST | `/api/bookmarks/collections` | Required | Create a bookmark collection |
+| PATCH | `/api/bookmarks/collections/:collectionId` | Required | Update collection name/description |
+| DELETE | `/api/bookmarks/collections/:collectionId` | Required | Delete collection and its bookmarks |
+| GET | `/api/bookmarks/collections/:collectionId/materials` | Required | Get materials in a collection |
+| POST | `/api/bookmarks/toggle` | Required | Toggle material saved/unsaved in a collection |
+| GET | `/api/bookmarks/material/:materialId/status` | Required | Get current user's bookmark status for material |
+
 ## Database Schema
 
 ### Enums
-- **UserRole**: `STUDENT` · `CLASS_REP` · `MODERATOR` · `ADMIN` · `SUPER_ADMIN`
+- **UserRole**: `STUDENT` · `CLASS_REP` · `MODERATOR` · `ADMIN`
 - **ViewAccess**: `PUBLIC` · `UNIVERSITY_ONLY`
 - **MaterialType**: `LECTURE_NOTE` · `SLIDE` · `ASSIGNMENT` · `LAB_REPORT` · `QUESTION_PAPER` · `SOLUTION` · `REFERENCE` · `SYLLABUS` · `OTHER`
 - **ExamType**: `MIDTERM` · `FINAL` · `RETAKE` · `QUIZ` · `CLASS_TEST`

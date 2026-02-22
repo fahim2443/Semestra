@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createSupabaseClient } from '@/lib/supabase';
-import { BookOpen } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -52,13 +52,13 @@ export default function AuthCallbackPage() {
   return (
     <div className="flex min-h-[70vh] items-center justify-center">
       <div className="text-center space-y-4">
-        <div className="mx-auto w-12 h-12 rounded-full bg-brand-50 flex items-center justify-center">
-          <BookOpen className="h-6 w-6 text-brand-600" />
+        <div className="mx-auto w-12 h-12 rounded-full bg-brand-50 dark:bg-brand-950/60 flex items-center justify-center">
+          <BrandLogo showText={false} imageSize={44} imageClassName="rounded-full" />
         </div>
 
         {error ? (
           <div className="space-y-3">
-            <p className="text-red-600 text-sm">{error}</p>
+            <p className="text-red-600 dark:text-red-400 text-sm">{error}</p>
             <button
               onClick={() => router.push('/auth/login')}
               className="btn-primary"
@@ -68,8 +68,8 @@ export default function AuthCallbackPage() {
           </div>
         ) : (
           <div className="space-y-2">
-            <div className="h-6 w-6 mx-auto rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" />
-            <p className="text-gray-500 text-sm">Completing sign in...</p>
+            <div className="h-6 w-6 mx-auto rounded-full border-2 border-brand-200 dark:border-brand-800 border-t-brand-600 animate-spin" />
+            <p className="text-gray-500 dark:text-surface-400 text-sm">Completing sign in...</p>
           </div>
         )}
       </div>

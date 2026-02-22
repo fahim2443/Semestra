@@ -160,12 +160,12 @@ export const universityController = {
   async voteDelete(req: Request, res: Response): Promise<void> {
     const universityId = getStringParam(req.params.id);
 
-    // Must be a CLASS_REP / ADMIN / SUPER_ADMIN of this university
-    if (!['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)) {
+    // Must be a CLASS_REP or ADMIN
+    if (!['CLASS_REP', 'ADMIN'].includes(req.user!.role)) {
       throw new AppError('Only Class Representatives or Admins can vote to delete a university', 403);
     }
 
-    if (req.user!.universityId !== universityId && req.user!.role !== 'SUPER_ADMIN') {
+    if (req.user!.universityId !== universityId && req.user!.role !== 'ADMIN') {
       throw new AppError('You can only vote within your own university', 403);
     }
 

@@ -2,12 +2,13 @@ import { Request, Response, NextFunction } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import prisma from '../config/database';
 
-type UserRole = 'STUDENT' | 'CLASS_REP' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
+type UserRole = 'STUDENT' | 'CLASS_REP' | 'MODERATOR' | 'ADMIN';
 
 export interface AuthPayload {
   userId: string;
   email: string;
   universityId: string | null;
+  majorId: string | null;
   role: UserRole;
 }
 
@@ -94,6 +95,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
       userId: user.id,
       email: user.email,
       universityId: user.universityId,
+      majorId: user.majorId,
       role: user.role as UserRole,
     };
 
@@ -125,6 +127,7 @@ export const optionalAuth = async (req: Request, res: Response, next: NextFuncti
         userId: user.id,
         email: user.email,
         universityId: user.universityId,
+        majorId: user.majorId,
         role: user.role as UserRole,
       };
     }
@@ -199,7 +202,7 @@ export const requireUniversityAccess = async (req: Request, res: Response, next:
     return;
   }
 
-  if (req.user.universityId !== university.id && req.user.role !== 'SUPER_ADMIN') {
+  if (req.user.universityId !== university.id && req.user.role !== 'ADMIN') {
     res.status(403).json({ error: 'Access restricted to university members' });
     return;
   }
@@ -211,7 +214,7 @@ export const requireUniversityAccess = async (req: Request, res: Response, next:
  * Require that the authenticated user belongs to the target university.
  * The university is resolved from the request body or by looking up the
  * related entity (major → university, semester → major → university, etc.).
- * SUPER_ADMIN bypasses the check.
+ * ADMIN bypasses the check.
  */
 export const requireUniversityMember = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   if (!req.user) {
@@ -219,8 +222,8 @@ export const requireUniversityMember = async (req: Request, res: Response, next:
     return;
   }
 
-  // SUPER_ADMIN can act on any university
-  if (req.user.role === 'SUPER_ADMIN') {
+  // ADMIN can act on any university
+  if (req.user.role === 'ADMIN') {
     next();
     return;
   }

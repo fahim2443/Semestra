@@ -34,7 +34,7 @@ router.post('/:materialId/restore', authenticate, wrap(materialController.restor
 router.delete(
   '/:materialId/permanent',
   authenticate,
-  requireRole('CLASS_REP', 'ADMIN', 'SUPER_ADMIN'),
+  requireRole('CLASS_REP', 'ADMIN'),
   wrap(materialController.permanentDelete)
 );
 

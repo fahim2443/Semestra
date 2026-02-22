@@ -69,11 +69,11 @@ function SearchContent() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">Search Materials</h1>
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-surface-50">Search Materials</h1>
 
       <form onSubmit={handleSubmit} className="flex gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-surface-500" />
           <input
             type="text"
             className="input-field pl-10"
@@ -118,11 +118,11 @@ function SearchContent() {
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {[1, 2, 3, 4].map(i => <div key={i} className="h-40 bg-surface-100 rounded-xl animate-pulse" />)}
+          {[1, 2, 3, 4].map(i => <div key={i} className="h-40 bg-surface-100 dark:bg-surface-800 rounded-xl animate-pulse" />)}
         </div>
       ) : materials.length > 0 ? (
         <>
-          <p className="text-sm text-gray-500">{total} result{total !== 1 ? 's' : ''} found</p>
+          <p className="text-sm text-gray-500 dark:text-surface-400">{total} result{total !== 1 ? 's' : ''} found</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {materials.map(m => {
               const basePath = m.subject?.semester?.major?.university?.slug
@@ -137,7 +137,7 @@ function SearchContent() {
                 <button
                   key={i}
                   onClick={() => doSearch(i + 1)}
-                  className={`px-3 py-1 rounded text-sm ${page === i + 1 ? 'bg-brand-600 text-white' : 'bg-surface-100 text-gray-600'}`}
+                  className={`px-3 py-1 rounded text-sm ${page === i + 1 ? 'bg-brand-600 text-white dark:bg-brand-500' : 'bg-surface-100 text-gray-600 dark:bg-surface-800 dark:text-surface-300'}`}
                 >
                   {i + 1}
                 </button>
@@ -146,20 +146,20 @@ function SearchContent() {
           )}
         </>
       ) : keyword.trim() ? (
-        <div className="text-center py-20 text-gray-400">No materials match your search.</div>
+        <div className="text-center py-20 text-gray-400 dark:text-surface-500">No materials match your search.</div>
       ) : (
         <div className="space-y-6">
           {/* Trending Universities */}
           <div>
             <div className="flex items-center gap-2 mb-4">
-              <TrendingUp className="h-5 w-5 text-brand-600" />
-              <h2 className="text-lg font-semibold text-gray-900">Trending Universities</h2>
+              <TrendingUp className="h-5 w-5 text-brand-600 dark:text-brand-400" />
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-surface-50">Trending Universities</h2>
             </div>
 
             {loadingUnis ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[1, 2, 3].map(i => (
-                  <div key={i} className="h-36 bg-surface-100 rounded-xl animate-pulse" />
+                  <div key={i} className="h-36 bg-surface-100 dark:bg-surface-800 rounded-xl animate-pulse" />
                 ))}
               </div>
             ) : universities.length > 0 ? (
@@ -168,20 +168,20 @@ function SearchContent() {
                   <Link
                     key={uni.id}
                     href={`/university/${uni.slug}`}
-                    className="group rounded-xl border-2 border-gray-100 bg-white p-5 hover:border-brand-200 hover:shadow-md transition-all"
+                    className="group rounded-xl border-2 border-gray-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-5 hover:border-brand-200 dark:hover:border-brand-800 hover:shadow-md transition-all"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-brand-50 flex items-center justify-center flex-shrink-0">
-                        <Building2 className="h-5 w-5 text-brand-600" />
+                      <div className="w-10 h-10 rounded-lg bg-brand-50 dark:bg-brand-950/60 flex items-center justify-center flex-shrink-0">
+                        <Building2 className="h-5 w-5 text-brand-600 dark:text-brand-400" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-semibold text-gray-900 group-hover:text-brand-700 transition-colors truncate">
+                        <h3 className="font-semibold text-gray-900 dark:text-surface-50 group-hover:text-brand-700 dark:group-hover:text-brand-300 transition-colors truncate">
                           {uni.name}
                         </h3>
-                        <p className="text-xs text-gray-400 mt-0.5">@{uni.emailDomain}</p>
+                        <p className="text-xs text-gray-400 dark:text-surface-500 mt-0.5">@{uni.emailDomain}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-4 mt-4 text-sm text-gray-500">
+                    <div className="flex items-center gap-4 mt-4 text-sm text-gray-500 dark:text-surface-400">
                       <span className="flex items-center gap-1">
                         <Users className="h-3.5 w-3.5" />
                         {uni._count?.users || 0} members
@@ -193,8 +193,8 @@ function SearchContent() {
                     </div>
                     <span className={`inline-block mt-3 text-xs font-medium px-2 py-0.5 rounded-full ${
                       uni.viewAccess === 'PUBLIC'
-                        ? 'text-green-700 bg-green-50'
-                        : 'text-amber-700 bg-amber-50'
+                        ? 'text-green-700 bg-green-50 dark:text-green-300 dark:bg-green-950/50'
+                        : 'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-950/50'
                     }`}>
                       {uni.viewAccess === 'PUBLIC' ? 'Public' : 'Private'}
                     </span>
@@ -202,14 +202,14 @@ function SearchContent() {
                 ))}
               </div>
             ) : (
-              <div className="text-center py-12 text-gray-400">
+              <div className="text-center py-12 text-gray-400 dark:text-surface-500">
                 <Building2 className="h-8 w-8 mx-auto mb-2 opacity-50" />
                 <p>No universities yet. Be the first to create one!</p>
               </div>
             )}
           </div>
 
-          <p className="text-center text-sm text-gray-400 pt-4">
+          <p className="text-center text-sm text-gray-400 dark:text-surface-500 pt-4">
             Use the search bar above to find materials across all universities
           </p>
         </div>

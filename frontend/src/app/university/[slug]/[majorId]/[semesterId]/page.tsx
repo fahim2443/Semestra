@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
-import { BookOpen, Plus, X, Trash2 } from 'lucide-react';
+import { BookOpen, Plus, X, Trash2, Download } from 'lucide-react';
 import { canContributeToUniversity, canDelete } from '@/lib/permissions';
 
 export default function SemesterPage() {
@@ -20,9 +20,10 @@ export default function SemesterPage() {
   const [subCode, setSubCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
   const userCanContribute = meta.university ? canContributeToUniversity(user, meta.university.id) : false;
-  const userCanDelete = canDelete(user) && (user?.university?.id === meta.university?.id || user?.role === 'SUPER_ADMIN');
+  const userCanDelete = canDelete(user) && (user?.university?.id === meta.university?.id || user?.role === 'ADMIN');
 
   const fetchData = () => {
     Promise.all([
@@ -74,7 +75,29 @@ export default function SemesterPage() {
     }
   };
 
-  if (loading) return <div className="animate-pulse h-40 bg-surface-100 rounded-xl" />;
+  const handleDownloadSemester = async () => {
+    setDownloading(true);
+    try {
+      const { createSupabaseClient } = await import('@/lib/supabase');
+      const supabase = createSupabaseClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      
+      if (!token) {
+        alert('Authentication required. Please log in.');
+        setDownloading(false);
+        return;
+      }
+      
+      await api.structure.downloadSemester(semesterId, token);
+    } catch (err: any) {
+      alert(err.message || 'Failed to download semester');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  if (loading) return <div className="animate-pulse h-40 bg-surface-100 dark:bg-surface-800 rounded-xl" />;
 
   return (
     <div className="space-y-6">
@@ -84,25 +107,38 @@ export default function SemesterPage() {
         { label: meta.semester?.name || '' },
       ]} />
 
-      <h1 className="text-3xl font-bold text-gray-900">{meta.semester?.name}</h1>
+      <h1 className="text-3xl font-bold text-gray-900 dark:text-surface-50">{meta.semester?.name}</h1>
 
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-          <BookOpen className="h-5 w-5 text-brand-500" />
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-surface-50 flex items-center gap-2">
+          <BookOpen className="h-5 w-5 text-brand-500 dark:text-brand-400" />
           Subjects
         </h2>
-        {userCanContribute && (
-          <button onClick={() => setShowAddSubject(!showAddSubject)} className="btn-secondary gap-1.5 text-sm">
-            {showAddSubject ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {showAddSubject ? 'Cancel' : 'Add Subject'}
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {user?.isVerified && (
+            <button
+              onClick={handleDownloadSemester}
+              disabled={downloading || subjects.length === 0}
+              title="Download all materials in this semester"
+              className="btn-secondary gap-1.5 text-sm"
+            >
+              <Download className="h-4 w-4" />
+              {downloading ? 'Downloading...' : 'Download'}
+            </button>
+          )}
+          {userCanContribute && (
+            <button onClick={() => setShowAddSubject(!showAddSubject)} className="btn-secondary gap-1.5 text-sm">
+              {showAddSubject ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              {showAddSubject ? 'Cancel' : 'Add Subject'}
+            </button>
+          )}
+        </div>
       </div>
 
       {showAddSubject && (
         <form onSubmit={handleAddSubject} className="card flex flex-col sm:flex-row gap-3 items-end">
           <div className="flex-1">
-            <label className="block text-xs font-medium text-gray-500 mb-1">Subject Name</label>
+            <label className="block text-xs font-medium text-gray-500 dark:text-surface-400 mb-1">Subject Name</label>
             <input
               type="text"
               value={subName}
@@ -113,7 +149,7 @@ export default function SemesterPage() {
             />
           </div>
           <div className="w-32">
-            <label className="block text-xs font-medium text-gray-500 mb-1">Code</label>
+            <label className="block text-xs font-medium text-gray-500 dark:text-surface-400 mb-1">Code</label>
             <input
               type="text"
               value={subCode}
@@ -132,8 +168,8 @@ export default function SemesterPage() {
 
       {subjects.length === 0 && !showAddSubject ? (
         <div className="card text-center py-12">
-          <p className="text-gray-500">No subjects in this semester.</p>
-          {userCanContribute && <p className="text-sm text-gray-400 mt-1">Click &quot;Add Subject&quot; to create one.</p>}
+          <p className="text-gray-500 dark:text-surface-400">No subjects in this semester.</p>
+          {userCanContribute && <p className="text-sm text-gray-400 dark:text-surface-500 mt-1">Click &quot;Add Subject&quot; to create one.</p>}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -144,14 +180,14 @@ export default function SemesterPage() {
                 className="block"
               >
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-50 text-brand-600 font-bold text-xs">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 font-bold text-xs">
                     {subj.code}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-gray-900 group-hover:text-brand-600 transition-colors truncate">
+                    <h3 className="font-semibold text-gray-900 dark:text-surface-50 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors truncate">
                       {subj.name}
                     </h3>
-                    <div className="flex items-center gap-3 mt-0.5 text-xs text-gray-400">
+                    <div className="flex items-center gap-3 mt-0.5 text-xs text-gray-400 dark:text-surface-500">
                       <span>{subj._count?.materials || 0} materials</span>
                       {subj.topics?.length > 0 && (
                         <span>{subj.topics.length} topics</span>
@@ -164,7 +200,7 @@ export default function SemesterPage() {
                 <button
                   onClick={() => handleDeleteSubject(subj.id, subj.name)}
                   disabled={deleting === subj.id}
-                  className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                  className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-400 dark:text-surface-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
                   title="Delete subject"
                 >
                   <Trash2 className="h-4 w-4" />

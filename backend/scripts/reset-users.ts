@@ -123,7 +123,6 @@ async function createNewUsers() {
         universityId: du.id,
         role: u.role,
         isVerified: true,
-        isVerifiedUploader: u.role === 'ADMIN',
         contributionScore: 0,
       },
     });

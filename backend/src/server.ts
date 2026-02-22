@@ -5,6 +5,8 @@ import rateLimit from 'express-rate-limit';
 import path from 'path';
 import { config } from './config';
 import { errorHandler, notFound } from './middleware/errorHandler';
+import { ensureBucket, getS3Client } from './services/storageService';
+import { GetObjectCommand } from '@aws-sdk/client-s3';
 
 // Routes
 import authRoutes from './routes/auth';
@@ -13,6 +15,8 @@ import structureRoutes from './routes/structure';
 import materialRoutes from './routes/material';
 import searchRoutes from './routes/search';
 import leaderboardRoutes from './routes/leaderboard';
+import adminRoutes from './routes/admin';
+import bookmarkRoutes from './routes/bookmark';
 
 const app = express();
 
@@ -49,8 +53,36 @@ const authLimiter = rateLimit({
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 
-// Serve uploaded files
+// Legacy static serving for any old locally-uploaded files
 app.use('/uploads', express.static(path.resolve(config.upload.dir)));
+
+// R2 file proxy — serves files when no public R2 URL is configured
+// Use ?download=true&filename=example.pdf to force download with proper name
+app.get('/api/files/:key', async (req, res) => {
+  try {
+    const s3 = getS3Client();
+    const result = await s3.send(
+      new GetObjectCommand({
+        Bucket: config.r2.bucketName,
+        Key: req.params.key,
+      })
+    );
+    if (result.ContentType) res.setHeader('Content-Type', result.ContentType);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+
+    // Force download when ?download=true
+    if (req.query.download === 'true') {
+      const filename = (req.query.filename as string) || req.params.key;
+      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
+    }
+
+    if (result.ContentLength) res.setHeader('Content-Length', result.ContentLength);
+    const stream = result.Body as any;
+    stream.pipe(res);
+  } catch (err: any) {
+    res.status(404).json({ error: 'File not found' });
+  }
+});
 
 // ─── API Routes ────────────────────────────────────────────────────
 
@@ -64,6 +96,8 @@ app.use('/api/structure', structureRoutes);
 app.use('/api/materials', materialRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/bookmarks', bookmarkRoutes);
 
 // ─── Error Handling ────────────────────────────────────────────────
 
@@ -72,9 +106,22 @@ app.use(errorHandler);
 
 // ─── Start Server ──────────────────────────────────────────────────
 
-app.listen(config.port, () => {
-  console.log(`\n  🎓 Semestra API running on http://localhost:${config.port}`);
-  console.log(`  📚 Health check: http://localhost:${config.port}/api/health\n`);
-});
+// ─── Initialize & Start ────────────────────────────────────────────
+
+async function start() {
+  // Auto-create R2 bucket if it doesn't exist
+  try {
+    await ensureBucket();
+  } catch (err) {
+    console.error('Warning: Could not ensure R2 bucket:', err);
+  }
+
+  app.listen(config.port, () => {
+    console.log(`\n  🎓 Semestra API running on http://localhost:${config.port}`);
+    console.log(`  📚 Health check: http://localhost:${config.port}/api/health\n`);
+  });
+}
+
+start();
 
 export default app;

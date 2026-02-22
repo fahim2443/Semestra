@@ -4,8 +4,9 @@ import { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
-import { BookOpen, CheckCircle, AlertTriangle, ArrowRight, Building2 } from 'lucide-react';
+import { CheckCircle, AlertTriangle, ArrowRight, Building2 } from 'lucide-react';
 import { api } from '@/lib/api';
+import BrandLogo from '@/components/BrandLogo';
 
 function RegisterForm() {
   const router = useRouter();
@@ -77,9 +78,14 @@ function RegisterForm() {
     setError('');
 
     try {
-      await register(email, password, displayName);
-      // Supabase sends a verification email automatically
-      router.push(`/auth/verify?email=${encodeURIComponent(email)}`);
+      const { session } = await register(email, password, displayName);
+      if (session) {
+        // Email confirmation disabled — user is logged in immediately
+        router.push('/dashboard');
+      } else {
+        // Email confirmation enabled — redirect to verify page
+        router.push(`/auth/verify?email=${encodeURIComponent(email)}`);
+      }
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -102,18 +108,20 @@ function RegisterForm() {
     <div className="flex min-h-[70vh] items-center justify-center">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 text-2xl font-bold text-brand-700">
-            <BookOpen className="h-7 w-7" />
-            Semestra
+          <Link href="/" className="inline-flex items-center gap-2 text-2xl font-bold text-brand-700 dark:text-brand-400">
+            <BrandLogo
+              imageSize={56}
+              textClassName="text-2xl font-bold text-brand-700 dark:text-brand-400"
+            />
           </Link>
-          <p className="text-gray-500 mt-2">Create your account</p>
+          <p className="text-gray-500 dark:text-surface-400 mt-2">Create your account</p>
         </div>
 
         {/* Google OAuth */}
         <button
           onClick={handleGoogleSignup}
           disabled={googleLoading}
-          className="w-full flex items-center justify-center gap-2.5 rounded-xl border-2 border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-colors disabled:opacity-50"
+          className="w-full flex items-center justify-center gap-2.5 rounded-xl border-2 border-gray-200 dark:border-surface-700 bg-white dark:bg-surface-900 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-surface-200 hover:bg-gray-50 dark:hover:bg-surface-800 hover:border-gray-300 dark:hover:border-surface-600 transition-colors disabled:opacity-50"
         >
           {googleLoading ? (
             <span className="h-4 w-4 rounded-full border-2 border-gray-300 border-t-gray-600 animate-spin" />
@@ -130,20 +138,20 @@ function RegisterForm() {
 
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-200" />
+            <div className="w-full border-t border-gray-200 dark:border-surface-700" />
           </div>
           <div className="relative flex justify-center text-sm">
-            <span className="bg-white px-3 text-gray-400">or sign up with email</span>
+            <span className="bg-white dark:bg-surface-950 px-3 text-gray-400 dark:text-surface-500">or sign up with email</span>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</div>
+            <div className="rounded-lg bg-red-50 dark:bg-red-950/50 p-3 text-sm text-red-600 dark:text-red-400">{error}</div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">
               Display Name
             </label>
             <input
@@ -157,7 +165,7 @@ function RegisterForm() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">
               University Email
             </label>
             <input
@@ -171,21 +179,21 @@ function RegisterForm() {
 
             {/* Domain status indicators */}
             {domainStatus === 'checking' && (
-              <p className="text-xs text-gray-400 mt-1.5 flex items-center gap-1">
+              <p className="text-xs text-gray-400 dark:text-surface-500 mt-1.5 flex items-center gap-1">
                 <span className="h-3 w-3 rounded-full border-2 border-gray-300 border-t-brand-500 animate-spin" />
                 Checking university domain...
               </p>
             )}
 
             {domainStatus === 'exists' && domainUniversity && (
-              <div className="mt-2 rounded-lg bg-green-50 border border-green-200 p-3">
+              <div className="mt-2 rounded-lg bg-green-50 dark:bg-green-950/50 border border-green-200 dark:border-green-800 p-3">
                 <div className="flex items-start gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                  <CheckCircle className="h-4 w-4 text-green-500 dark:text-green-400 mt-0.5 flex-shrink-0" />
                   <div>
-                    <p className="text-sm font-medium text-green-800">
+                    <p className="text-sm font-medium text-green-800 dark:text-green-200">
                       {domainUniversity.name} group found!
                     </p>
-                    <p className="text-xs text-green-600 mt-0.5">
+                    <p className="text-xs text-green-600 dark:text-green-400 mt-0.5">
                       You&apos;ll be added to this university group.
                     </p>
                   </div>
@@ -194,14 +202,14 @@ function RegisterForm() {
             )}
 
             {domainStatus === 'not-found' && currentDomain && (
-              <div className="mt-2 rounded-lg bg-amber-50 border border-amber-200 p-3">
+              <div className="mt-2 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-3">
                 <div className="flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                  <AlertTriangle className="h-4 w-4 text-amber-500 dark:text-amber-400 mt-0.5 flex-shrink-0" />
                   <div>
-                    <p className="text-sm font-medium text-amber-800">
+                    <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
                       No group for <span className="font-bold">@{currentDomain}</span>
                     </p>
-                    <p className="text-xs text-amber-600 mt-0.5">
+                    <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
                       Fill in your details below and you&apos;ll be redirected to create a new university group.
                     </p>
                   </div>
@@ -210,12 +218,12 @@ function RegisterForm() {
             )}
 
             {domainStatus === 'idle' && (
-              <p className="text-xs text-gray-400 mt-1">Enter your university email to detect your group</p>
+              <p className="text-xs text-gray-400 dark:text-surface-500 mt-1">Enter your university email to detect your group</p>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">
               Password
             </label>
             <input
@@ -230,7 +238,7 @@ function RegisterForm() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">
               Confirm Password
             </label>
             <input
@@ -264,9 +272,9 @@ function RegisterForm() {
           )}
         </form>
 
-        <p className="text-center text-sm text-gray-500 mt-6">
+        <p className="text-center text-sm text-gray-500 dark:text-surface-400 mt-6">
           Already have an account?{' '}
-          <Link href="/auth/login" className="font-medium text-brand-600 hover:text-brand-700">
+          <Link href="/auth/login" className="font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300">
             Sign in
           </Link>
         </p>
@@ -277,7 +285,7 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[70vh] items-center justify-center"><div className="h-8 w-8 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" /></div>}>
+    <Suspense fallback={<div className="flex min-h-[70vh] items-center justify-center"><div className="h-8 w-8 rounded-full border-2 border-brand-200 dark:border-brand-800 border-t-brand-600 animate-spin" /></div>}>
       <RegisterForm />
     </Suspense>
   );

@@ -71,22 +71,22 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between border-b border-surface-200 px-6 py-4">
-          <h2 className="text-lg font-bold text-gray-900">Upload Material</h2>
-          <button onClick={onClose} className="rounded-lg p-1.5 hover:bg-surface-100">
-            <X className="h-5 w-5 text-gray-500" />
+      <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-surface-900 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between border-b border-surface-200 dark:border-surface-700 px-6 py-4">
+          <h2 className="text-lg font-bold text-gray-900 dark:text-surface-50">Upload Material</h2>
+          <button onClick={onClose} className="rounded-lg p-1.5 hover:bg-surface-100 dark:hover:bg-surface-800">
+            <X className="h-5 w-5 text-gray-500 dark:text-surface-400" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</div>
+            <div className="rounded-lg bg-red-50 dark:bg-red-950/50 p-3 text-sm text-red-600 dark:text-red-400">{error}</div>
           )}
 
           {/* File Input */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">File *</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">File *</label>
             <input
               ref={fileRef}
               type="file"
@@ -100,7 +100,7 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
             >
               {selectedFile ? (
                 <>
-                  <FileText className="h-4 w-4 text-brand-500" />
+                  <FileText className="h-4 w-4 text-brand-500 dark:text-brand-400" />
                   <span className="truncate">{selectedFile.name}</span>
                 </>
               ) : (
@@ -114,7 +114,7 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
 
           {/* Title */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Title *</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">Title *</label>
             <input
               type="text"
               className="input-field"
@@ -126,7 +126,7 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
 
           {/* Description */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Description</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">Description</label>
             <textarea
               className="input-field"
               rows={2}
@@ -138,7 +138,7 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
 
           {/* Material Type */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Type *</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">Type *</label>
             <select
               className="input-field"
               value={form.materialType}
@@ -155,7 +155,7 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
           {form.materialType === 'QUESTION_PAPER' && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Year</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">Year</label>
                 <input
                   type="number"
                   className="input-field"
@@ -165,7 +165,7 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Exam Type</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">Exam Type</label>
                 <select
                   className="input-field"
                   value={form.examType}
@@ -182,7 +182,7 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
 
           {/* Difficulty */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Difficulty Level</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">Difficulty Level</label>
             <select
               className="input-field"
               value={form.difficultyLevel}
@@ -197,7 +197,7 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
 
           {/* Chapters */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Chapters / Tags</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">Chapters / Tags</label>
             <input
               type="text"
               className="input-field"
@@ -210,7 +210,7 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
           {/* Topics */}
           {topics.length > 0 && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Topics</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">Topics</label>
               <div className="flex flex-wrap gap-2">
                 {topics.map(topic => (
                   <button
@@ -218,8 +218,8 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
                     type="button"
                     className={`badge cursor-pointer transition-all ${
                       form.topicIds.includes(topic.id)
-                        ? 'bg-brand-100 text-brand-700 ring-1 ring-brand-300'
-                        : 'bg-surface-100 text-gray-600 hover:bg-surface-200'
+                        ? 'bg-brand-100 text-brand-700 ring-1 ring-brand-300 dark:bg-brand-900/50 dark:text-brand-300 dark:ring-brand-700'
+                        : 'bg-surface-100 text-gray-600 hover:bg-surface-200 dark:bg-surface-800 dark:text-surface-400 dark:hover:bg-surface-700'
                     }`}
                     onClick={() => setForm(f => ({
                       ...f,
@@ -239,11 +239,11 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
-              className="rounded border-surface-300 text-brand-600 focus:ring-brand-500"
+              className="rounded border-surface-300 dark:border-surface-600 text-brand-600 dark:text-brand-400 focus:ring-brand-500"
               checked={form.isImportant}
               onChange={(e) => setForm(f => ({ ...f, isImportant: e.target.checked }))}
             />
-            <span className="text-sm text-gray-700">Mark as important chapter material</span>
+            <span className="text-sm text-gray-700 dark:text-surface-300">Mark as important chapter material</span>
           </label>
 
           <button

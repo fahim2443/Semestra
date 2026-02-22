@@ -7,9 +7,9 @@ const wrap = (fn: Function) => (req: any, res: any, next: any) => fn(req, res, n
 
 router.get('/', wrap(universityController.list));
 router.get('/:slug', optionalAuth, requireUniversityAccess, wrap(universityController.getBySlug));
-router.post('/', authenticate, requireRole('SUPER_ADMIN'), wrap(universityController.create));
+router.post('/', authenticate, requireRole('ADMIN'), wrap(universityController.create));
 router.post('/create-group', optionalAuth, wrap(universityController.createGroup));
-router.put('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), wrap(universityController.update));
+router.put('/:id', authenticate, requireRole('ADMIN'), wrap(universityController.update));
 
 // Delete voting
 router.post('/:id/vote-delete', authenticate, wrap(universityController.voteDelete));

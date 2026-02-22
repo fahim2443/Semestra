@@ -24,12 +24,19 @@ export const config = {
     maxFileSize: parseInt(process.env.MAX_FILE_SIZE || '52428800', 10), // 50MB
   },
 
+  r2: {
+    accountId: process.env.R2_ACCOUNT_ID || '',
+    accessKeyId: process.env.R2_ACCESS_KEY_ID || '',
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',
+    bucketName: process.env.R2_BUCKET_NAME || 'semestra-materials',
+    publicUrl: process.env.R2_PUBLIC_URL || '', // Set after enabling public access
+  },
+
   scoring: {
     uploadWeight: parseFloat(process.env.SCORE_WEIGHT_UPLOAD || '10'),
     upvoteWeight: parseFloat(process.env.SCORE_WEIGHT_UPVOTE || '2'),
     downloadWeight: parseFloat(process.env.SCORE_WEIGHT_DOWNLOAD || '0.5'),
     tagCompletenessWeight: parseFloat(process.env.SCORE_WEIGHT_TAG_COMPLETENESS || '5'),
-    verifiedUploaderThreshold: parseFloat(process.env.VERIFIED_UPLOADER_THRESHOLD || '50'),
   },
 
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',

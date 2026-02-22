@@ -178,7 +178,6 @@ async function main() {
       universityId: uni1.id,
       role: 'ADMIN',
       isVerified: true,
-      isVerifiedUploader: true,
       contributionScore: 100,
     },
   });
@@ -192,7 +191,6 @@ async function main() {
       universityId: uni1.id,
       role: 'STUDENT',
       isVerified: true,
-      isVerifiedUploader: true,
       contributionScore: 75,
     },
   });
@@ -206,7 +204,6 @@ async function main() {
       universityId: uni1.id,
       role: 'STUDENT',
       isVerified: true,
-      isVerifiedUploader: false,
       contributionScore: 35,
     },
   });
@@ -220,7 +217,6 @@ async function main() {
       universityId: uni1.id,
       role: 'STUDENT',
       isVerified: true,
-      isVerifiedUploader: true,
       contributionScore: 92,
     },
   });

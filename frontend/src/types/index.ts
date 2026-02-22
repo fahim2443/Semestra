@@ -46,13 +46,13 @@ export interface User {
   id: string;
   email: string;
   displayName: string;
-  role: 'STUDENT' | 'CLASS_REP' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
+  role: 'STUDENT' | 'CLASS_REP' | 'MODERATOR' | 'ADMIN';
   isVerified: boolean;
-  isVerifiedUploader: boolean;
   contributionScore: number;
   avatarUrl?: string;
   createdAt?: string;
   university?: { id: string; name: string; slug: string };
+  major?: { id: string; name: string; code: string };
   _count?: { materials: number; upvotes: number };
 }
 
@@ -83,7 +83,6 @@ export interface Material {
     email: string;
     displayName: string;
     contributionScore: number;
-    isVerifiedUploader: boolean;
   };
   versions?: MaterialVersion[];
   topics?: { topicId: string; topic: Topic }[];
@@ -114,6 +113,25 @@ export interface ActivityLog {
   createdAt: string;
   user?: { id: string; email: string; displayName: string };
   material?: { id: string; title: string };
+}
+
+export interface BookmarkCollection {
+  id: string;
+  userId: string;
+  name: string;
+  description?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  _count?: { bookmarks: number };
+}
+
+export interface Bookmark {
+  id: string;
+  userId: string;
+  materialId: string;
+  collectionId: string;
+  createdAt: string;
+  collection?: { id: string; name: string };
 }
 
 export interface PaginatedResponse<T> {

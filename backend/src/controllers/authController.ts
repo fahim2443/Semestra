@@ -30,12 +30,14 @@ export const authController = {
         displayName: true,
         role: true,
         isVerified: true,
-        isVerifiedUploader: true,
         contributionScore: true,
         avatarUrl: true,
         createdAt: true,
         university: {
           select: { id: true, name: true, slug: true },
+        },
+        major: {
+          select: { id: true, name: true, code: true },
         },
         _count: {
           select: {
@@ -51,5 +53,68 @@ export const authController = {
     }
 
     res.json(user);
+  },
+
+  async getPublicProfile(req: Request, res: Response): Promise<void> {
+    const userId = req.params.userId as string;
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        displayName: true,
+        role: true,
+        isVerified: true,
+        contributionScore: true,
+        avatarUrl: true,
+        createdAt: true,
+        university: {
+          select: { id: true, name: true, slug: true },
+        },
+        major: {
+          select: { id: true, name: true, code: true },
+        },
+        _count: {
+          select: {
+            materials: { where: { isDeleted: false } },
+            upvotes: true,
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new AppError('User not found', 404);
+    }
+
+    res.json(user);
+  },
+
+  async setMajor(req: Request, res: Response): Promise<void> {
+    const { majorId } = req.body;
+    if (!majorId) {
+      throw new AppError('majorId is required', 400);
+    }
+
+    // Verify major exists and belongs to the user's university
+    const major = await prisma.major.findUnique({
+      where: { id: majorId },
+      select: { id: true, universityId: true, name: true, code: true },
+    });
+
+    if (!major) {
+      throw new AppError('Major not found', 404);
+    }
+
+    if (major.universityId !== req.user!.universityId) {
+      throw new AppError('This major does not belong to your university', 403);
+    }
+
+    await prisma.user.update({
+      where: { id: req.user!.userId },
+      data: { majorId },
+    });
+
+    res.json({ message: 'Major updated', major: { id: major.id, name: major.name, code: major.code } });
   },
 };

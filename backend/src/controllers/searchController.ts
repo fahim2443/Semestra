@@ -16,6 +16,7 @@ export const searchController = {
   async search(req: Request, res: Response): Promise<void> {
     const {
       q,
+      uploaderId,
       universityId,
       majorId,
       semesterId,
@@ -39,6 +40,11 @@ export const searchController = {
     const where: any = {
       isDeleted: false,
     };
+
+    // Uploader filter
+    if (uploaderId) {
+      where.uploaderId = uploaderId as string;
+    }
 
     // Keyword search
     if (q) {
@@ -103,7 +109,6 @@ export const searchController = {
               email: true,
               displayName: true,
               contributionScore: true,
-              isVerifiedUploader: true,
             },
           },
           subject: {

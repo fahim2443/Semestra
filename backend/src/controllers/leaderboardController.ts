@@ -9,6 +9,12 @@ const getStringParam = (value: string | string[] | undefined): string => {
 };
 
 export const leaderboardController = {
+  async getGlobalLeaderboard(req: Request, res: Response): Promise<void> {
+    const limit = parseInt(req.query.limit as string) || 20;
+    const leaderboard = await scoringService.getGlobalLeaderboard(limit);
+    res.json({ leaderboard });
+  },
+
   async getLeaderboard(req: Request, res: Response): Promise<void> {
     const universityId = getStringParam(req.params.universityId);
     const limit = parseInt(req.query.limit as string) || 20;

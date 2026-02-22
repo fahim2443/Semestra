@@ -8,7 +8,7 @@ import Breadcrumb from '@/components/layout/Breadcrumb';
 import MaterialCard from '@/components/material/MaterialCard';
 import UploadForm from '@/components/material/UploadForm';
 import {
-  Upload, FileQuestion, SortAsc, Filter, Search,
+  Upload, FileQuestion, SortAsc, Filter, Search, Download,
 } from 'lucide-react';
 import { MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, MaterialType, ExamType } from '@/types';
 import { canContributeToUniversity } from '@/lib/permissions';
@@ -29,6 +29,7 @@ export default function SubjectPage() {
   const [loading, setLoading] = useState(true);
   const [showUpload, setShowUpload] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'questions'>('all');
+  const [downloading, setDownloading] = useState(false);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -70,8 +71,30 @@ export default function SubjectPage() {
     fetchMaterials();
   }, [fetchMaterials]);
 
-  if (loading) return <div className="animate-pulse h-60 bg-surface-100 rounded-xl" />;
-  if (!subject) return <div className="text-center py-20 text-gray-500">Subject not found</div>;
+  const handleDownloadSubject = async () => {
+    setDownloading(true);
+    try {
+      const { createSupabaseClient } = await import('@/lib/supabase');
+      const supabase = createSupabaseClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      
+      if (!token) {
+        alert('Authentication required. Please log in.');
+        setDownloading(false);
+        return;
+      }
+      
+      await api.structure.downloadSubject(subjectId, token);
+    } catch (err: any) {
+      alert(err.message || 'Failed to download subject');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  if (loading) return <div className="animate-pulse h-60 bg-surface-100 dark:bg-surface-800 rounded-xl" />;
+  if (!subject) return <div className="text-center py-20 text-gray-500 dark:text-surface-400">Subject not found</div>;
 
   const uni = subject.semester?.major?.university;
   const userCanUpload = uni ? canContributeToUniversity(user, uni.id) : false;
@@ -87,15 +110,28 @@ export default function SubjectPage() {
 
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">{subject.name}</h1>
-          <p className="text-gray-400 mt-0.5">{subject.code} · {subject._count?.materials || 0} materials</p>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-surface-50">{subject.name}</h1>
+          <p className="text-gray-400 dark:text-surface-500 mt-0.5">{subject.code} · {subject._count?.materials || 0} materials</p>
         </div>
-        {userCanUpload && (
-          <button onClick={() => setShowUpload(true)} className="btn-primary gap-1.5">
-            <Upload className="h-4 w-4" />
-            Upload
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {user?.isVerified && (
+            <button
+              onClick={handleDownloadSubject}
+              disabled={downloading || (subject._count?.materials || 0) === 0}
+              title="Download all materials in this subject"
+              className="btn-secondary gap-1.5"
+            >
+              <Download className="h-4 w-4" />
+              {downloading ? 'Downloading...' : 'Download'}
+            </button>
+          )}
+          {userCanUpload && (
+            <button onClick={() => setShowUpload(true)} className="btn-primary gap-1.5">
+              <Upload className="h-4 w-4" />
+              Upload
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Topics */}
@@ -108,13 +144,13 @@ export default function SubjectPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 border-b border-surface-200">
+      <div className="flex items-center gap-1 border-b border-surface-200 dark:border-surface-700">
         <button
           onClick={() => setActiveTab('all')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'all'
-              ? 'border-brand-600 text-brand-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
+              ? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
+              : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-surface-400 dark:hover:text-surface-300'
           }`}
         >
           All Materials
@@ -123,8 +159,8 @@ export default function SubjectPage() {
           onClick={() => setActiveTab('questions')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === 'questions'
-              ? 'border-brand-600 text-brand-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
+              ? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
+              : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-surface-400 dark:hover:text-surface-300'
           }`}
         >
           <FileQuestion className="h-4 w-4" />
@@ -137,7 +173,7 @@ export default function SubjectPage() {
           {/* Filters */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-surface-500" />
               <input
                 type="text"
                 className="input-field pl-9"
@@ -173,7 +209,7 @@ export default function SubjectPage() {
           {/* Materials Grid */}
           {materials.length === 0 ? (
             <div className="card text-center py-16">
-              <p className="text-gray-500">No materials found.</p>
+              <p className="text-gray-500 dark:text-surface-400">No materials found.</p>
               {user?.isVerified && (
                 <button onClick={() => setShowUpload(true)} className="btn-primary mt-4 gap-1.5">
                   <Upload className="h-4 w-4" />
@@ -198,11 +234,11 @@ export default function SubjectPage() {
                   if (idx > 0 && p - arr[idx - 1] > 1) {
                     return (
                       <span key={`gap-${p}`}>
-                        <span className="text-gray-400">...</span>
+                        <span className="text-gray-400 dark:text-surface-500">...</span>
                         <button
                           onClick={() => setPage(p)}
                           className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
-                            p === page ? 'bg-brand-600 text-white' : 'hover:bg-surface-100 text-gray-600'
+                            p === page ? 'bg-brand-600 dark:bg-brand-500 text-white' : 'hover:bg-surface-100 dark:hover:bg-surface-800 text-gray-600 dark:text-surface-400'
                           }`}
                         >
                           {p}
@@ -215,7 +251,7 @@ export default function SubjectPage() {
                       key={p}
                       onClick={() => setPage(p)}
                       className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
-                        p === page ? 'bg-brand-600 text-white' : 'hover:bg-surface-100 text-gray-600'
+                        p === page ? 'bg-brand-600 dark:bg-brand-500 text-white' : 'hover:bg-surface-100 dark:hover:bg-surface-800 text-gray-600 dark:text-surface-400'
                       }`}
                     >
                       {p}
@@ -232,15 +268,15 @@ export default function SubjectPage() {
         <div className="space-y-6">
           {questionPapers.papers.length === 0 ? (
             <div className="card text-center py-16">
-              <FileQuestion className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-500">No question papers uploaded yet.</p>
+              <FileQuestion className="h-10 w-10 text-gray-300 dark:text-surface-600 mx-auto mb-3" />
+              <p className="text-gray-500 dark:text-surface-400">No question papers uploaded yet.</p>
             </div>
           ) : (
             Object.entries(questionPapers.grouped as Record<string, any[]>)
               .sort(([a], [b]) => parseInt(b) - parseInt(a))
               .map(([year, papers]) => (
                 <div key={year}>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-3">{year}</h3>
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-surface-50 mb-3">{year}</h3>
                   <div className="space-y-3">
                     {papers.map((m: any) => (
                       <MaterialCard key={m.id} material={m} basePath={basePath} />

@@ -48,13 +48,10 @@ export const scoringService = {
       totalDownloads * config.scoring.downloadWeight +
       tagCompletenessRatio * config.scoring.tagCompletenessWeight * uploadCount;
 
-    const isVerifiedUploader = score >= config.scoring.verifiedUploaderThreshold;
-
     await prisma.user.update({
       where: { id: userId },
       data: {
         contributionScore: Math.round(score * 100) / 100,
-        isVerifiedUploader,
       },
     });
 
@@ -71,8 +68,30 @@ export const scoringService = {
         displayName: true,
         email: true,
         contributionScore: true,
-        isVerifiedUploader: true,
         avatarUrl: true,
+        _count: {
+          select: {
+            materials: { where: { isDeleted: false } },
+          },
+        },
+      },
+    });
+  },
+
+  async getGlobalLeaderboard(limit: number = 20) {
+    return prisma.user.findMany({
+      where: { isVerified: true, contributionScore: { gt: 0 } },
+      orderBy: { contributionScore: 'desc' },
+      take: limit,
+      select: {
+        id: true,
+        displayName: true,
+        email: true,
+        contributionScore: true,
+        avatarUrl: true,
+        university: {
+          select: { id: true, name: true, slug: true },
+        },
         _count: {
           select: {
             materials: { where: { isDeleted: false } },

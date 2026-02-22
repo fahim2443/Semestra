@@ -1,0 +1,333 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
+import { Shield, Search, ChevronLeft, ChevronRight, Check, X, UserCog, Building2, ShieldCheck, ShieldX } from 'lucide-react';
+
+const ROLES = ['STUDENT', 'CLASS_REP', 'MODERATOR', 'ADMIN'] as const;
+
+const ROLE_COLORS: Record<string, string> = {
+  STUDENT: 'bg-gray-100 text-gray-700 dark:bg-surface-800 dark:text-surface-300',
+  CLASS_REP: 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300',
+  MODERATOR: 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300',
+  ADMIN: 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300',
+};
+
+interface AdminUser {
+  id: string;
+  email: string;
+  displayName: string;
+  role: string;
+  isVerified: boolean;
+  contributionScore: number;
+  avatarUrl: string | null;
+  createdAt: string;
+  university: { id: string; name: string; slug: string } | null;
+}
+
+export default function AdminPage() {
+  const router = useRouter();
+  const { user, loading: authLoading, session } = useAuth();
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [editingRole, setEditingRole] = useState<string | null>(null);
+  const [selectedRole, setSelectedRole] = useState('');
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [universities, setUniversities] = useState<{ id: string; name: string; slug: string }[]>([]);
+  const [selectedUniversity, setSelectedUniversity] = useState<string>('');
+
+  const isAdmin = user?.role === 'ADMIN';
+
+  const fetchUsers = useCallback(async () => {
+    if (!session) return;
+    setLoading(true);
+    try {
+      const data = await api.admin.listUsers({
+        page,
+        limit: 20,
+        search: search || undefined,
+        universityId: selectedUniversity || undefined,
+      });
+      setUsers(data.users);
+      setTotalPages(data.pagination.totalPages);
+      setTotal(data.pagination.total);
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setLoading(false);
+    }
+  }, [page, search, selectedUniversity, session]);
+
+  useEffect(() => {
+    if (!authLoading && !isAdmin) {
+      router.push('/');
+    }
+  }, [authLoading, isAdmin, router]);
+
+  useEffect(() => {
+    if (isAdmin && session) {
+      api.universities.list().then(setUniversities).catch(() => {});
+    }
+  }, [isAdmin, session]);
+
+  useEffect(() => {
+    if (isAdmin) {
+      fetchUsers();
+    }
+  }, [isAdmin, fetchUsers]);
+
+  // Debounce search
+  useEffect(() => {
+    setPage(1);
+  }, [search, selectedUniversity]);
+
+  const handleToggleVerified = async (userId: string) => {
+    setActionLoading(userId);
+    try {
+      const result = await api.admin.toggleVerified(userId);
+      setMessage({ type: 'success', text: result.message });
+      fetchUsers();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleRoleUpdate = async (userId: string) => {
+    if (!selectedRole) return;
+    setActionLoading(userId);
+    try {
+      const result = await api.admin.updateUserRole(userId, selectedRole);
+      setMessage({ type: 'success', text: result.message });
+      setEditingRole(null);
+      fetchUsers();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  if (authLoading || !isAdmin) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-surface-950">
+      <div className="max-w-6xl mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="flex items-center gap-3 mb-6">
+          <div className="h-10 w-10 rounded-lg bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center">
+            <Shield className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-surface-50">User Management</h1>
+            <p className="text-sm text-gray-500 dark:text-surface-400">{total} user{total !== 1 ? 's' : ''} total</p>
+          </div>
+        </div>
+
+        {/* Message */}
+        {message && (
+          <div
+            className={`mb-4 p-3 rounded-lg text-sm ${
+              message.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/50 dark:text-green-300' : 'bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/50 dark:text-red-300'
+            }`}
+          >
+            {message.text}
+            <button onClick={() => setMessage(null)} className="ml-2 font-medium underline">dismiss</button>
+          </div>
+        )}
+
+        {/* Search & Filters */}
+        <div className="mb-6 flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-surface-500" />
+            <input
+              type="text"
+              placeholder="Search by name or email..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-gray-200 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-100 focus:ring-2 focus:ring-brand-500 focus:border-transparent"
+            />
+          </div>
+          <div className="relative sm:w-64">
+            <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-surface-500" />
+            <select
+              value={selectedUniversity}
+              onChange={(e) => setSelectedUniversity(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-gray-200 dark:border-surface-700 focus:ring-2 focus:ring-brand-500 focus:border-transparent appearance-none bg-white dark:bg-surface-900 dark:text-surface-100 text-sm"
+            >
+              <option value="">All Universities</option>
+              {universities.map((uni) => (
+                <option key={uni.id} value={uni.id}>{uni.name}</option>
+              ))}
+              <option value="none">No University</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Users Table */}
+        <div className="bg-white dark:bg-surface-900 rounded-xl border border-gray-200 dark:border-surface-700 overflow-hidden">
+          {loading ? (
+            <div className="p-12 text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600 mx-auto" />
+            </div>
+          ) : users.length === 0 ? (
+            <div className="p-12 text-center text-gray-500 dark:text-surface-400">No users found</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="bg-gray-50 dark:bg-surface-800 border-b border-gray-200 dark:border-surface-700">
+                    <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-surface-400 uppercase">User</th>
+                    <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-surface-400 uppercase">University</th>
+                    <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-surface-400 uppercase">Verified</th>
+                    <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-surface-400 uppercase">Role</th>
+                    <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-surface-400 uppercase">Score</th>
+                    <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-surface-400 uppercase">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-surface-800">
+                  {users.map((u) => (
+                    <tr key={u.id} className="hover:bg-gray-50 dark:hover:bg-surface-800">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <div className="h-8 w-8 rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center text-brand-700 dark:text-brand-300 font-medium text-sm">
+                            {u.displayName?.[0]?.toUpperCase() || '?'}
+                          </div>
+                          <div>
+                            <div className="font-medium text-gray-900 dark:text-surface-50 text-sm">{u.displayName}</div>
+                            <div className="text-xs text-gray-500 dark:text-surface-400">{u.email}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        {u.university ? (
+                          <span className="text-sm text-gray-700 dark:text-surface-300">{u.university.name}</span>
+                        ) : (
+                          <span className="text-xs text-gray-400 dark:text-surface-500 italic">None</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {u.isVerified ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 dark:text-green-400">
+                            <ShieldCheck className="h-3.5 w-3.5" /> Verified
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
+                            <ShieldX className="h-3.5 w-3.5" /> Unverified
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {editingRole === u.id ? (
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={selectedRole}
+                              onChange={(e) => setSelectedRole(e.target.value)}
+                              className="text-sm border rounded px-2 py-1 dark:bg-surface-800 dark:border-surface-700 dark:text-surface-100"
+                            >
+                              {ROLES.map((r) => (
+                                <option key={r} value={r}>{r.replace('_', ' ')}</option>
+                              ))}
+                            </select>
+                            <button
+                              onClick={() => handleRoleUpdate(u.id)}
+                              disabled={actionLoading === u.id}
+                              className="text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"
+                            >
+                              <Check className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => setEditingRole(null)}
+                              className="text-gray-400 hover:text-gray-600 dark:text-surface-500 dark:hover:text-surface-400"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${ROLE_COLORS[u.role] || ROLE_COLORS.STUDENT}`}>
+                            {u.role.replace('_', ' ')}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-surface-400">
+                        {u.contributionScore}
+                      </td>
+                      <td className="px-4 py-3">
+                        {u.id !== user?.id && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleToggleVerified(u.id)}
+                              disabled={actionLoading === u.id}
+                              className={`text-xs px-2 py-1 rounded flex items-center gap-1 ${
+                                u.isVerified
+                                  ? 'bg-red-50 hover:bg-red-100 text-red-700 dark:bg-red-950/50 dark:hover:bg-red-900 dark:text-red-300'
+                                  : 'bg-green-50 hover:bg-green-100 text-green-700 dark:bg-green-950/50 dark:hover:bg-green-900 dark:text-green-300'
+                              }`}
+                              title={u.isVerified ? 'Unverify user' : 'Verify user'}
+                            >
+                              {u.isVerified ? <ShieldX className="h-3 w-3" /> : <ShieldCheck className="h-3 w-3" />}
+                              {u.isVerified ? 'Unverify' : 'Verify'}
+                            </button>
+                            <button
+                              onClick={() => {
+                                setEditingRole(u.id);
+                                setSelectedRole(u.role);
+                              }}
+                              className="text-xs px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-surface-800 dark:hover:bg-surface-700 dark:text-surface-300 flex items-center gap-1"
+                              title="Change role"
+                            >
+                              <UserCog className="h-3 w-3" /> Role
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-surface-700 bg-gray-50 dark:bg-surface-800">
+              <div className="text-sm text-gray-500 dark:text-surface-400">
+                Page {page} of {totalPages}
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page === 1}
+                  className="px-3 py-1.5 text-sm rounded border dark:border-surface-700 hover:bg-white dark:hover:bg-surface-900 disabled:opacity-50"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages}
+                  className="px-3 py-1.5 text-sm rounded border dark:border-surface-700 hover:bg-white dark:hover:bg-surface-900 disabled:opacity-50"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

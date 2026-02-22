@@ -3,6 +3,7 @@ import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { activityService } from '../services/activityService';
 import { scoringService } from '../services/scoringService';
+import { uploadToStorage } from '../services/storageService';
 
 // Helper to safely extract string params
 const getStringParam = (value: string | string[] | undefined): string => {
@@ -51,13 +52,13 @@ export const materialController = {
       throw new AppError('title, subjectId, and materialType are required', 400);
     }
 
-    // Validate subject exists and get university context
+    // Validate subject exists and get university/major context
     const subject = await prisma.subject.findUnique({
       where: { id: subjectId },
       include: {
         semester: {
           include: {
-            major: { select: { universityId: true } },
+            major: { select: { id: true, universityId: true } },
           },
         },
       },
@@ -68,23 +69,39 @@ export const materialController = {
     }
 
     const universityId = subject.semester.major.universityId;
+    const subjectMajorId = subject.semester.major.id;
 
     // Verify user belongs to this university
-    if (req.user!.universityId !== universityId && req.user!.role !== 'SUPER_ADMIN') {
+    if (req.user!.universityId !== universityId && req.user!.role !== 'ADMIN') {
       throw new AppError('You can only upload to your own university', 403);
+    }
+
+    // Verify user belongs to this major (skip for ADMIN/MODERATOR)
+    if (
+      req.user!.majorId &&
+      req.user!.majorId !== subjectMajorId &&
+      !['ADMIN', 'MODERATOR'].includes(req.user!.role)
+    ) {
+      throw new AppError('You can only upload materials to subjects in your own major', 403);
     }
 
     const parsedChapters = chapters ? (typeof chapters === 'string' ? JSON.parse(chapters) : chapters) : [];
     const parsedTopicIds = topicIds ? (typeof topicIds === 'string' ? JSON.parse(topicIds) : topicIds) : [];
 
+    // Upload file to R2 Storage
+    const { publicUrl } = await uploadToStorage(file);
+
+    // Fix multer filename encoding (latin1 → utf8)
+    const originalFileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
+
     const material = await prisma.material.create({
       data: {
         title,
         description: description || null,
-        fileUrl: `/uploads/${file.filename}`,
+        fileUrl: publicUrl,
         fileSize: file.size,
         fileType: file.mimetype,
-        originalFileName: file.originalname,
+        originalFileName,
         subjectId,
         uploaderId: req.user!.userId,
         materialType: materialType as MaterialType,
@@ -96,10 +113,10 @@ export const materialController = {
         versions: {
           create: {
             versionNumber: 1,
-            fileUrl: `/uploads/${file.filename}`,
+            fileUrl: publicUrl,
             fileSize: file.size,
             fileType: file.mimetype,
-            originalFileName: file.originalname,
+            originalFileName,
             uploadedById: req.user!.userId,
             changeNote: 'Initial upload',
           },
@@ -109,7 +126,7 @@ export const materialController = {
           : undefined,
       },
       include: {
-        uploader: { select: { id: true, email: true, displayName: true, contributionScore: true, isVerifiedUploader: true } },
+        uploader: { select: { id: true, email: true, displayName: true, contributionScore: true } },
         versions: true,
         topics: { include: { topic: true } },
       },
@@ -151,10 +168,10 @@ export const materialController = {
       throw new AppError('Material not found', 404);
     }
 
-    // Only uploader, CLASS_REP, ADMIN, or SUPER_ADMIN can update
+    // Only uploader, CLASS_REP, or ADMIN can update
     if (
       existing.uploaderId !== req.user!.userId &&
-      !['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)
+      !['CLASS_REP', 'ADMIN'].includes(req.user!.role)
     ) {
       throw new AppError('You can only update your own materials', 403);
     }
@@ -186,24 +203,28 @@ export const materialController = {
     if (file) {
       const newVersionNumber = existing.currentVersion + 1;
 
+      // Upload new file to R2 Storage
+      const { publicUrl } = await uploadToStorage(file);
+      const updatedFileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
+
       await prisma.materialVersion.create({
         data: {
           materialId,
           versionNumber: newVersionNumber,
-          fileUrl: `/uploads/${file.filename}`,
+          fileUrl: publicUrl,
           fileSize: file.size,
           fileType: file.mimetype,
-          originalFileName: file.originalname,
+          originalFileName: updatedFileName,
           uploadedById: req.user!.userId,
           changeNote: changeNote || `Version ${newVersionNumber}`,
         },
       });
 
       updateData.currentVersion = newVersionNumber;
-      updateData.fileUrl = `/uploads/${file.filename}`;
+      updateData.fileUrl = publicUrl;
       updateData.fileSize = file.size;
       updateData.fileType = file.mimetype;
-      updateData.originalFileName = file.originalname;
+      updateData.originalFileName = updatedFileName;
 
       await activityService.log({
         action: 'VERSION_CREATE',
@@ -229,7 +250,7 @@ export const materialController = {
       where: { id: materialId },
       data: updateData,
       include: {
-        uploader: { select: { id: true, email: true, displayName: true, contributionScore: true, isVerifiedUploader: true } },
+        uploader: { select: { id: true, email: true, displayName: true, contributionScore: true } },
         versions: { orderBy: { versionNumber: 'desc' } },
         topics: { include: { topic: true } },
       },
@@ -258,7 +279,7 @@ export const materialController = {
       include: {
         subject: {
           include: {
-            semester: { include: { major: { select: { universityId: true } } } },
+            semester: { include: { major: { select: { id: true, universityId: true } } } },
           },
         },
       },
@@ -268,11 +289,20 @@ export const materialController = {
       throw new AppError('Material not found', 404);
     }
 
-    // Only CLASS_REP, ADMIN, or SUPER_ADMIN can soft delete
+    // Only CLASS_REP or ADMIN can soft delete
     if (
-      !['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)
+      !['CLASS_REP', 'ADMIN'].includes(req.user!.role)
     ) {
       throw new AppError('Only Class Representatives or Admins can delete materials', 403);
+    }
+
+    // CLASS_REP can only delete materials in their own major
+    if (
+      req.user!.role === 'CLASS_REP' &&
+      req.user!.majorId &&
+      req.user!.majorId !== existing.subject.semester.major.id
+    ) {
+      throw new AppError('Class Representatives can only manage materials in their own major', 403);
     }
 
     await prisma.material.update({
@@ -317,7 +347,7 @@ export const materialController = {
     }
 
     if (
-      !['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'].includes(req.user!.role)
+      !['CLASS_REP', 'ADMIN'].includes(req.user!.role)
     ) {
       throw new AppError('Only Class Representatives or Admins can restore materials', 403);
     }
@@ -391,7 +421,6 @@ export const materialController = {
             email: true,
             displayName: true,
             contributionScore: true,
-            isVerifiedUploader: true,
             avatarUrl: true,
           },
         },
@@ -507,7 +536,6 @@ export const materialController = {
               email: true,
               displayName: true,
               contributionScore: true,
-              isVerifiedUploader: true,
             },
           },
           topics: { include: { topic: true } },
@@ -544,7 +572,7 @@ export const materialController = {
       orderBy: [{ examYear: 'desc' }, { examType: 'asc' }],
       include: {
         uploader: {
-          select: { id: true, email: true, displayName: true, contributionScore: true, isVerifiedUploader: true },
+          select: { id: true, email: true, displayName: true, contributionScore: true },
         },
         _count: { select: { upvotes: true, downloads: true } },
       },
@@ -679,8 +707,15 @@ export const materialController = {
     }
 
     // Return file URL for client-side download
+    // Append download params so the proxy forces Content-Disposition: attachment
+    let downloadUrl = material.fileUrl;
+    if (downloadUrl.startsWith('/api/files/')) {
+      const sep = downloadUrl.includes('?') ? '&' : '?';
+      downloadUrl = `${downloadUrl}${sep}download=true&filename=${encodeURIComponent(material.originalFileName || 'download')}`;
+    }
+
     res.json({
-      fileUrl: material.fileUrl,
+      fileUrl: downloadUrl,
       fileName: material.originalFileName,
       downloadCount: material.downloadCount + 1,
     });

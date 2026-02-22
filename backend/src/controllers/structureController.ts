@@ -3,7 +3,7 @@ import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { activityService } from '../services/activityService';
 
-const ROLES_THAT_CAN_DELETE = ['CLASS_REP', 'ADMIN', 'SUPER_ADMIN'];
+const ROLES_THAT_CAN_DELETE = ['CLASS_REP', 'ADMIN'];
 
 const getStringParam = (value: string | string[] | undefined): string => {
   if (Array.isArray(value)) return value[0];
@@ -196,13 +196,13 @@ export const structureController = {
     });
     if (!major) throw new AppError('Major not found', 404);
 
-    // Only CLASS_REP / ADMIN / SUPER_ADMIN can delete
+    // Only CLASS_REP / ADMIN can delete
     if (!ROLES_THAT_CAN_DELETE.includes(req.user!.role)) {
       throw new AppError('Only Class Representatives or Admins can delete', 403);
     }
 
     // Must belong to same university
-    if (req.user!.universityId !== major.universityId && req.user!.role !== 'SUPER_ADMIN') {
+    if (req.user!.universityId !== major.universityId && req.user!.role !== 'ADMIN') {
       throw new AppError('You can only delete within your own university', 403);
     }
 
@@ -233,7 +233,7 @@ export const structureController = {
       throw new AppError('Only Class Representatives or Admins can delete', 403);
     }
 
-    if (req.user!.universityId !== semester.major.universityId && req.user!.role !== 'SUPER_ADMIN') {
+    if (req.user!.universityId !== semester.major.universityId && req.user!.role !== 'ADMIN') {
       throw new AppError('You can only delete within your own university', 403);
     }
 
@@ -265,7 +265,7 @@ export const structureController = {
     }
 
     const universityId = subject.semester.major.universityId;
-    if (req.user!.universityId !== universityId && req.user!.role !== 'SUPER_ADMIN') {
+    if (req.user!.universityId !== universityId && req.user!.role !== 'ADMIN') {
       throw new AppError('You can only delete within your own university', 403);
     }
 

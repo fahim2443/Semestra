@@ -4,8 +4,9 @@ import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
-import { BookOpen, Building2, ArrowLeft, Sparkles, Globe, Lock } from 'lucide-react';
+import { Building2, ArrowLeft, Sparkles, Globe, Lock } from 'lucide-react';
 import { api } from '@/lib/api';
+import BrandLogo from '@/components/BrandLogo';
 
 function CreateGroupForm() {
   const router = useRouter();
@@ -78,7 +79,7 @@ function CreateGroupForm() {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
         <div className="text-center space-y-4">
-          <p className="text-gray-500">No email provided. Please start from the registration page.</p>
+          <p className="text-gray-500 dark:text-surface-400">No email provided. Please start from the registration page.</p>
           <Link href="/auth/register" className="btn-primary inline-flex">
             Go to Register
           </Link>
@@ -91,37 +92,39 @@ function CreateGroupForm() {
     <div className="flex min-h-[70vh] items-center justify-center">
       <div className="w-full max-w-md">
         <div className="mb-4">
-          <Link href="/auth/register" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700">
+          <Link href="/auth/register" className="inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-surface-400 hover:text-gray-700 dark:hover:text-surface-300">
             <ArrowLeft className="h-4 w-4" />
             Back to Register
           </Link>
         </div>
 
         <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 text-2xl font-bold text-brand-700">
-            <BookOpen className="h-7 w-7" />
-            Semestra
+          <Link href="/" className="inline-flex items-center gap-2 text-2xl font-bold text-brand-700 dark:text-brand-400">
+            <BrandLogo
+              imageSize={56}
+              textClassName="text-2xl font-bold text-brand-700 dark:text-brand-400"
+            />
           </Link>
           <div className="mt-3 flex items-center justify-center gap-2">
-            <Building2 className="h-5 w-5 text-amber-500" />
-            <p className="text-gray-700 font-medium">Create a University Group</p>
+            <Building2 className="h-5 w-5 text-amber-500 dark:text-amber-400" />
+            <p className="text-gray-700 dark:text-surface-300 font-medium">Create a University Group</p>
           </div>
-          <p className="text-gray-400 text-sm mt-1">
-            Be the first to set up <span className="font-semibold text-brand-600">@{domain}</span> on Semestra
+          <p className="text-gray-400 dark:text-surface-500 text-sm mt-1">
+            Be the first to set up <span className="font-semibold text-brand-600 dark:text-brand-400">@{domain}</span> on Semestra
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</div>
+            <div className="rounded-lg bg-red-50 dark:bg-red-950/50 p-3 text-sm text-red-600 dark:text-red-400">{error}</div>
           )}
 
-          <div className="rounded-xl bg-brand-50 border border-brand-200 p-4">
+          <div className="rounded-xl bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 p-4">
             <div className="flex items-start gap-3">
-              <Sparkles className="h-5 w-5 text-brand-500 mt-0.5 flex-shrink-0" />
+              <Sparkles className="h-5 w-5 text-brand-500 dark:text-brand-400 mt-0.5 flex-shrink-0" />
               <div>
-                <p className="text-sm font-medium text-brand-800">You&apos;ll be the group admin</p>
-                <p className="text-xs text-brand-600 mt-0.5">
+                <p className="text-sm font-medium text-brand-800 dark:text-brand-200">You&apos;ll be the group admin</p>
+                <p className="text-xs text-brand-600 dark:text-brand-400 mt-0.5">
                   As the creator, you&apos;ll have admin access to manage your university group settings.
                 </p>
               </div>
@@ -129,7 +132,7 @@ function CreateGroupForm() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">
               University Name
             </label>
             <input
@@ -140,11 +143,11 @@ function CreateGroupForm() {
               onChange={(e) => setUniversityName(e.target.value)}
               required
             />
-            <p className="text-xs text-gray-400 mt-1">The official name of your university</p>
+            <p className="text-xs text-gray-400 dark:text-surface-500 mt-1">The official name of your university</p>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">
               Visibility
             </label>
             <div className="grid grid-cols-2 gap-3">
@@ -153,14 +156,14 @@ function CreateGroupForm() {
                 onClick={() => setViewAccess('PUBLIC')}
                 className={`flex items-center gap-2 rounded-xl border-2 p-3 text-left transition-colors ${
                   viewAccess === 'PUBLIC'
-                    ? 'border-green-500 bg-green-50'
-                    : 'border-gray-200 hover:border-gray-300'
+                    ? 'border-green-500 dark:border-green-600 bg-green-50 dark:bg-green-950/50'
+                    : 'border-gray-200 dark:border-surface-700 hover:border-gray-300 dark:hover:border-surface-600'
                 }`}
               >
-                <Globe className={`h-5 w-5 ${viewAccess === 'PUBLIC' ? 'text-green-600' : 'text-gray-400'}`} />
+                <Globe className={`h-5 w-5 ${viewAccess === 'PUBLIC' ? 'text-green-600 dark:text-green-400' : 'text-gray-400 dark:text-surface-500'}`} />
                 <div>
-                  <p className={`text-sm font-medium ${viewAccess === 'PUBLIC' ? 'text-green-800' : 'text-gray-700'}`}>Public</p>
-                  <p className="text-xs text-gray-400">Anyone can browse</p>
+                  <p className={`text-sm font-medium ${viewAccess === 'PUBLIC' ? 'text-green-800 dark:text-green-200' : 'text-gray-700 dark:text-surface-300'}`}>Public</p>
+                  <p className="text-xs text-gray-400 dark:text-surface-500">Anyone can browse</p>
                 </div>
               </button>
               <button
@@ -168,31 +171,31 @@ function CreateGroupForm() {
                 onClick={() => setViewAccess('UNIVERSITY_ONLY')}
                 className={`flex items-center gap-2 rounded-xl border-2 p-3 text-left transition-colors ${
                   viewAccess === 'UNIVERSITY_ONLY'
-                    ? 'border-amber-500 bg-amber-50'
-                    : 'border-gray-200 hover:border-gray-300'
+                    ? 'border-amber-500 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/50'
+                    : 'border-gray-200 dark:border-surface-700 hover:border-gray-300 dark:hover:border-surface-600'
                 }`}
               >
-                <Lock className={`h-5 w-5 ${viewAccess === 'UNIVERSITY_ONLY' ? 'text-amber-600' : 'text-gray-400'}`} />
+                <Lock className={`h-5 w-5 ${viewAccess === 'UNIVERSITY_ONLY' ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 dark:text-surface-500'}`} />
                 <div>
-                  <p className={`text-sm font-medium ${viewAccess === 'UNIVERSITY_ONLY' ? 'text-amber-800' : 'text-gray-700'}`}>University Only</p>
-                  <p className="text-xs text-gray-400">Members only</p>
+                  <p className={`text-sm font-medium ${viewAccess === 'UNIVERSITY_ONLY' ? 'text-amber-800 dark:text-amber-200' : 'text-gray-700 dark:text-surface-300'}`}>University Only</p>
+                  <p className="text-xs text-gray-400 dark:text-surface-500">Members only</p>
                 </div>
               </button>
             </div>
-            <p className="text-xs text-gray-400 mt-1">You can change this later in group settings</p>
+            <p className="text-xs text-gray-400 dark:text-surface-500 mt-1">You can change this later in group settings</p>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">
               Your Email
             </label>
             <input
               type="email"
-              className="input-field bg-gray-50 cursor-not-allowed"
+              className="input-field bg-gray-50 dark:bg-surface-800 cursor-not-allowed"
               value={email}
               disabled
             />
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-gray-400 dark:text-surface-500 mt-1">
               Domain <span className="font-medium">@{domain}</span> will be linked to this university group
             </p>
           </div>
@@ -201,7 +204,7 @@ function CreateGroupForm() {
           {!isLoggedIn && (
             <>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">
                   Your Display Name
                 </label>
                 <input
@@ -215,7 +218,7 @@ function CreateGroupForm() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">
                   Password
                 </label>
                 <input
@@ -230,7 +233,7 @@ function CreateGroupForm() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">
                   Confirm Password
                 </label>
                 <input
@@ -264,9 +267,9 @@ function CreateGroupForm() {
           </button>
         </form>
 
-        <p className="text-center text-sm text-gray-500 mt-6">
+        <p className="text-center text-sm text-gray-500 dark:text-surface-400 mt-6">
           Already have an account?{' '}
-          <Link href="/auth/login" className="font-medium text-brand-600 hover:text-brand-700">
+          <Link href="/auth/login" className="font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300">
             Sign in
           </Link>
         </p>
@@ -277,7 +280,7 @@ function CreateGroupForm() {
 
 export default function CreateGroupPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[70vh] items-center justify-center"><div className="h-8 w-8 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" /></div>}>
+    <Suspense fallback={<div className="flex min-h-[70vh] items-center justify-center"><div className="h-8 w-8 rounded-full border-2 border-brand-200 dark:border-brand-800 border-t-brand-600 animate-spin" /></div>}>
       <CreateGroupForm />
     </Suspense>
   );
