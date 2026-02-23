@@ -112,7 +112,7 @@ export default function Footer() {
                 <p className="text-sm font-semibold text-surface-800 dark:text-surface-200">Fahim</p>
                 <p className="mt-0.5 text-xs text-surface-500 dark:text-surface-400 leading-relaxed">
                   Head of Developer<br />
-                  <span className="font-medium text-brand-500">Velox Studio</span>
+                  <a href="https://veloxstudio.tech/" target="_blank" rel="noopener noreferrer" className="font-medium text-brand-500 hover:text-brand-600 transition-colors">Velox Studio</a>
                 </p>
                 <Link
                   href="/about"
@@ -128,8 +128,8 @@ export default function Footer() {
 
         {/* Bottom bar */}
         <div className="mt-8 border-t border-surface-100 dark:border-surface-800/60 pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-surface-400 dark:text-surface-500">
-          <p>© {year} Semestra · Powered by <span className="font-medium">Velox Studio</span></p>
-          <p>Built with ♥ by Velox Studio</p>
+          <p>© {year} Semestra · Powered by <a href="https://veloxstudio.tech/" target="_blank" rel="noopener noreferrer" className="font-medium hover:text-surface-600 dark:hover:text-surface-300 transition-colors">Velox Studio</a></p>
+          <p>Built with ♥ by <a href="https://veloxstudio.tech/" target="_blank" rel="noopener noreferrer" className="hover:text-surface-600 dark:hover:text-surface-300 transition-colors">Velox Studio</a></p>
         </div>
       </div>
     </footer>

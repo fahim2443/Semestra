@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
         <section>
           <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200 mb-3">1. Introduction</h2>
           <p className="text-surface-600 dark:text-surface-400 leading-relaxed">
-            Welcome to <strong>Semestra</strong>, an academic material sharing platform operated by <strong>Velox Studio</strong>
+            Welcome to <strong>Semestra</strong>, an academic material sharing platform operated by <a href="https://veloxstudio.tech/" target="_blank" rel="noopener noreferrer" className="font-bold hover:underline">Velox Studio</a>
             (&quot;we&quot;, &quot;our&quot;, or &quot;us&quot;). We are committed to protecting your personal information and your right to
             privacy. This Privacy Policy explains what information we collect, how we use it, and what rights you have
             in relation to it. By using Semestra, you agree to the terms described in this policy.
@@ -157,7 +157,7 @@ export default function PrivacyPolicyPage() {
             If you have any questions, concerns, or requests regarding this Privacy Policy, please reach out to us:
           </p>
           <div className="mt-3 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-900/40 px-5 py-4 space-y-1 text-sm text-surface-700 dark:text-surface-300">
-            <p><strong>Velox Studio</strong></p>
+            <p><a href="https://veloxstudio.tech/" target="_blank" rel="noopener noreferrer" className="font-bold hover:underline">Velox Studio</a></p>
             <p>
               Email:{' '}
               <a href={`mailto:${CONTACT_EMAIL}`} className="text-brand-600 dark:text-brand-400 underline underline-offset-2">

@@ -96,10 +96,12 @@ export default function AboutPage() {
           </div>
 
           <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-50">Fahim</h1>
-          <p className="mt-0.5 text-sm font-medium text-brand-500">Head of Developer · Velox Studio</p>
+          <p className="mt-0.5 text-sm font-medium text-brand-500">Head of Developer ·{' '}
+            <a href="https://veloxstudio.tech/" target="_blank" rel="noopener noreferrer" className="hover:underline">Velox Studio</a>
+          </p>
 
           <p className="mt-4 text-sm text-surface-600 dark:text-surface-400 leading-relaxed">
-            I&apos;m the Head of Developer at <strong className="text-surface-800 dark:text-surface-200">Velox Studio</strong> —
+            I&apos;m the Head of Developer at <a href="https://veloxstudio.tech/" target="_blank" rel="noopener noreferrer" className="font-semibold text-surface-800 dark:text-surface-200 hover:underline">Velox Studio</a> —
             a passionate full-stack developer who designed and built Semestra from the ground up.
             My goal is to ship clean, scalable products that make a real difference for students and learners everywhere.
           </p>
@@ -193,7 +195,7 @@ export default function AboutPage() {
       {/* Footer credit */}
       <p className="mt-10 text-center text-xs text-surface-400 dark:text-surface-500">
         © {new Date().getFullYear()} Semestra · Built with ♥ by{' '}
-        <span className="font-medium text-surface-500 dark:text-surface-400">Velox Studio</span>
+        <a href="https://veloxstudio.tech/" target="_blank" rel="noopener noreferrer" className="font-medium text-surface-500 dark:text-surface-400 hover:underline">Velox Studio</a>
       </p>
     </div>
   );
