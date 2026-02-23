@@ -40,7 +40,11 @@ export const leaderboardController = {
   },
 
   async getUserLogs(req: Request, res: Response): Promise<void> {
-    const userId = getStringParam(req.params.userId) || req.user!.userId;
+    // Support /user/me/logs by resolving 'me' to the authenticated user
+    let userId = getStringParam(req.params.userId);
+    if (!userId || userId === 'me') {
+      userId = req.user!.userId;
+    }
     const page = parseInt(req.query.page as string) || 1;
     const limit = parseInt(req.query.limit as string) || 50;
 

@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { Settings, Save, Globe, Lock, Info, CheckCircle } from 'lucide-react';
+import CatLoader from '@/components/ui/CatLoader';
 
 export default function UniversitySettingsPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -58,11 +59,7 @@ export default function UniversitySettingsPage() {
   };
 
   if (authLoading || fetching) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="animate-spin h-8 w-8 rounded-full border-4 border-brand-500 border-t-transparent" />
-      </div>
-    );
+    return <CatLoader message="Loading settings..." />;
   }
 
   if (!university) return null;

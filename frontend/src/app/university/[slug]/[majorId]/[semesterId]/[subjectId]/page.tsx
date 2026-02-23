@@ -13,6 +13,7 @@ import {
 import { MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, MaterialType, ExamType, MaterialRequest } from '@/types';
 import { canContributeToUniversity } from '@/lib/permissions';
 import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
+import CatLoader from '@/components/ui/CatLoader';
 
 type SortOption = 'createdAt' | 'downloads' | 'upvotes' | 'examRelevance';
 
@@ -189,7 +190,7 @@ export default function SubjectPage() {
     CLOSED: 'bg-gray-100 dark:bg-surface-700 text-gray-500 dark:text-surface-400',
   };
 
-  if (loading) return <div className="animate-pulse h-60 bg-surface-100 dark:bg-surface-800 rounded-xl" />;
+  if (loading) return <CatLoader message="Loading subject..." />;
   if (!subject) return <div className="text-center py-20 text-gray-500 dark:text-surface-400">Subject not found</div>;
 
   const uni = subject.semester?.major?.university;

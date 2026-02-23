@@ -78,3 +78,27 @@
     @apply bg-white/80 backdrop-blur-xl dark:bg-surface-900/80;
   }
 }
+
+/* ─── Cat Loader Animations ──────────────────────────────────────── */
+
+@keyframes catOrbit {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes catBounce {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50%      { transform: translateX(-50%) translateY(-18%); }
+}
+
+@keyframes yarnPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1);   opacity: 0.85; }
+  50%      { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+}
+
+@keyframes pawFade {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+  15%  { opacity: 0.6; transform: translate(-50%, -50%) scale(1); }
+  40%  { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+  100% { opacity: 0; }
+}

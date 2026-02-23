@@ -439,11 +439,9 @@ async function main() {
   console.log('✅ Activity logs created');
 
   console.log('\n🎉 Database seeded successfully!');
-  console.log('\n📝 Demo Credentials:');
-  console.log('   Admin: admin@du.ac.bd / password123');
-  console.log('   Student: student@du.ac.bd / password123');
-  console.log('   Student 2: karim@du.ac.bd / password123');
-  console.log('   Student 3: fatima@du.ac.bd / password123');
+  console.log('\n📝 Note: Auth is handled by Supabase.');
+  console.log('   Create users in Supabase Auth dashboard, they will auto-link on first login.');
+  console.log('   Admin user (admin@du.ac.bd) will be auto-linked when they sign in via Supabase.');
 }
 
 main()

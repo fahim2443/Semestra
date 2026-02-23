@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createSupabaseClient } from '@/lib/supabase';
 import BrandLogo from '@/components/BrandLogo';
+import CatLoader from '@/components/ui/CatLoader';
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -68,8 +69,7 @@ export default function AuthCallbackPage() {
           </div>
         ) : (
           <div className="space-y-2">
-            <div className="h-6 w-6 mx-auto rounded-full border-2 border-brand-200 dark:border-brand-800 border-t-brand-600 animate-spin" />
-            <p className="text-gray-500 dark:text-surface-400 text-sm">Completing sign in...</p>
+            <CatLoader size="sm" message="Completing sign in..." inline />
           </div>
         )}
       </div>

@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import MaterialCard from '@/components/material/MaterialCard';
 import { Search, SlidersHorizontal, X, Building2, Users, BookOpen, TrendingUp } from 'lucide-react';
 import { MATERIAL_TYPE_LABELS, DIFFICULTY_LABELS } from '@/types';
+import CatLoader from '@/components/ui/CatLoader';
 
 function SearchContent() {
   const searchParams = useSearchParams();
@@ -220,7 +221,7 @@ function SearchContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[50vh] items-center justify-center"><div className="h-8 w-8 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" /></div>}>
+    <Suspense fallback={<CatLoader message="Preparing search..." />}>
       <SearchContent />
     </Suspense>
   );

@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { CheckCircle, AlertTriangle, ArrowRight, Building2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import BrandLogo from '@/components/BrandLogo';
+import CatLoader from '@/components/ui/CatLoader';
 
 function RegisterForm() {
   const router = useRouter();
@@ -81,7 +82,7 @@ function RegisterForm() {
       const { session } = await register(email, password, displayName);
       if (session) {
         // Email confirmation disabled — user is logged in immediately
-        router.push('/dashboard');
+        router.push('/');
       } else {
         // Email confirmation enabled — redirect to verify page
         router.push(`/auth/verify?email=${encodeURIComponent(email)}`);
@@ -285,7 +286,7 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[70vh] items-center justify-center"><div className="h-8 w-8 rounded-full border-2 border-brand-200 dark:border-brand-800 border-t-brand-600 animate-spin" /></div>}>
+    <Suspense fallback={<CatLoader message="Loading..." />}>
       <RegisterForm />
     </Suspense>
   );

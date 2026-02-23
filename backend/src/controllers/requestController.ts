@@ -8,7 +8,7 @@ export const requestController = {
   // POST /api/requests – create a material request
   async createRequest(req: Request, res: Response, next: NextFunction) {
     try {
-      const userId = (req as any).user?.id;
+      const userId = (req as any).user?.userId;
       const user = (req as any).user;
 
       const { subjectId, title, description, materialType, examType, examYear } = req.body;
@@ -125,7 +125,7 @@ export const requestController = {
   // GET /api/requests/my – current user's requests
   async getMyRequests(req: Request, res: Response, next: NextFunction) {
     try {
-      const userId = (req as any).user?.id;
+      const userId = (req as any).user?.userId;
       const status = req.query.status as string | undefined;
       const page = req.query.page as string | undefined;
       const limit = req.query.limit as string | undefined;
@@ -190,7 +190,7 @@ export const requestController = {
   // POST /api/requests/:requestId/fulfill – link a material to fulfill a request
   async fulfillRequest(req: Request, res: Response, next: NextFunction) {
     try {
-      const userId = (req as any).user?.id as string;
+      const userId = (req as any).user?.userId as string;
       const user = (req as any).user;
       const requestId = req.params.requestId as string;
       const { materialId } = req.body;
@@ -274,7 +274,7 @@ export const requestController = {
   // PATCH /api/requests/:requestId/close – close a request without fulfillment
   async closeRequest(req: Request, res: Response, next: NextFunction) {
     try {
-      const userId = (req as any).user?.id as string;
+      const userId = (req as any).user?.userId as string;
       const user = (req as any).user;
       const requestId = req.params.requestId as string;
 

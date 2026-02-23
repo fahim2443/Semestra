@@ -9,6 +9,7 @@ import Breadcrumb from '@/components/layout/Breadcrumb';
 import { BookOpen, Plus, X, Trash2, Download } from 'lucide-react';
 import { canContributeToUniversity, canDelete } from '@/lib/permissions';
 import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
+import CatLoader from '@/components/ui/CatLoader';
 
 export default function SemesterPage() {
   const { slug, majorId, semesterId } = useParams<{ slug: string; majorId: string; semesterId: string }>();
@@ -98,7 +99,7 @@ export default function SemesterPage() {
     }
   };
 
-  if (loading) return <div className="animate-pulse h-40 bg-surface-100 dark:bg-surface-800 rounded-xl" />;
+  if (loading) return <CatLoader message="Loading subjects..." />;
 
   return (
     <div className="space-y-6">

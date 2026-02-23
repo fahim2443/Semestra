@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { Shield, Search, ChevronLeft, ChevronRight, Check, X, UserCog, Building2, ShieldCheck, ShieldX, Flag, ExternalLink, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 import { Report, REPORT_REASON_LABELS, ReportReason, ReportStatus } from '@/types';
+import CatLoader from '@/components/ui/CatLoader';
 
 const ROLES = ['STUDENT', 'CLASS_REP', 'ADMIN'] as const;
 
@@ -176,11 +177,7 @@ export default function AdminPage() {
   };
 
   if (authLoading || !isAdmin) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600" />
-      </div>
-    );
+    return <CatLoader message="Loading admin panel..." />;
   }
 
   return (

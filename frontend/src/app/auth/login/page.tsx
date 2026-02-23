@@ -7,10 +7,11 @@ import { useAuth } from '@/lib/auth';
 import { AlertTriangle, ArrowRight } from 'lucide-react';
 import { api } from '@/lib/api';
 import BrandLogo from '@/components/BrandLogo';
+import CatLoader from '@/components/ui/CatLoader';
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[70vh] items-center justify-center"><div className="h-8 w-8 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" /></div>}>
+    <Suspense fallback={<CatLoader message="Loading..." />}>
       <LoginContent />
     </Suspense>
   );
@@ -19,7 +20,9 @@ export default function LoginPage() {
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirect') || '/';
+  const rawRedirect = searchParams.get('redirect') || '/';
+  // Prevent open redirect — only allow relative paths
+  const redirectTo = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/';
   const { login, loginWithGoogle } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

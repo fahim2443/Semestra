@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useRequireAuth } from '@/lib/auth';
 import { Building2, Users, FolderTree, Globe, Lock } from 'lucide-react';
+import CatLoader from '@/components/ui/CatLoader';
 
 export default function UniversitiesPage() {
   const { loading: authLoading } = useRequireAuth();
@@ -20,16 +21,7 @@ export default function UniversitiesPage() {
   }, [authLoading]);
 
   if (loading) {
-    return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-surface-50">Universities</h1>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="h-36 bg-surface-100 dark:bg-surface-800 rounded-xl animate-pulse" />
-          ))}
-        </div>
-      </div>
-    );
+    return <CatLoader message="Fetching universities..." />;
   }
 
   return (

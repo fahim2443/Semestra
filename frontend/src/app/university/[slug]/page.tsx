@@ -8,6 +8,7 @@ import { useRequireAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { FolderTree, BookOpen, Trophy, Plus, X, Lock, Trash2 } from 'lucide-react';
 import { canContributeToUniversity, canDelete } from '@/lib/permissions';
+import CatLoader from '@/components/ui/CatLoader';
 
 export default function UniversityPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -79,14 +80,7 @@ export default function UniversityPage() {
   };
 
   if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="h-8 w-64 bg-surface-200 dark:bg-surface-700 rounded animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map(i => <div key={i} className="card animate-pulse h-28" />)}
-        </div>
-      </div>
-    );
+    return <CatLoader message="Loading university..." />;
   }
 
   if (!university) {

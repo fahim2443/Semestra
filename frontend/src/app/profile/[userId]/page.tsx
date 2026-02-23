@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import MaterialCard from '@/components/material/MaterialCard';
+import CatLoader from '@/components/ui/CatLoader';
 
 export default function PublicProfilePage() {
   const params = useParams<{ userId: string }>();
@@ -44,14 +45,7 @@ export default function PublicProfilePage() {
   }, [params.userId]);
 
   if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="card h-32 animate-pulse bg-surface-100 dark:bg-surface-800 rounded-xl" />
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[1,2,3,4].map(i => <div key={i} className="h-24 bg-surface-100 dark:bg-surface-800 rounded-xl animate-pulse" />)}
-        </div>
-      </div>
-    );
+    return <CatLoader message="Loading profile..." />;
   }
 
   if (error || !profile) {

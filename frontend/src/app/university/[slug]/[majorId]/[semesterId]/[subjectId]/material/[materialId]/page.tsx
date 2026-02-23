@@ -16,6 +16,7 @@ import {
   MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, DIFFICULTY_LABELS, Comment,
   REPORT_REASON_LABELS, ReportReason,
 } from '@/types';
+import CatLoader from '@/components/ui/CatLoader';
 
 export default function MaterialDetailPage() {
   const params = useParams<{
@@ -196,7 +197,7 @@ export default function MaterialDetailPage() {
     }
   };
 
-  if (loading) return <div className="animate-pulse h-60 bg-surface-100 dark:bg-surface-800 rounded-xl" />;
+  if (loading) return <CatLoader message="Loading material..." />;
   if (!material) return <div className="text-center py-20 text-gray-500 dark:text-surface-400">Material not found</div>;
 
   const sub = material.subject;

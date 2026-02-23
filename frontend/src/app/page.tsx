@@ -11,6 +11,7 @@ import {
   GraduationCap, Building2
 } from 'lucide-react';
 import MajorSelectBanner from '@/components/MajorSelectBanner';
+import CatLoader from '@/components/ui/CatLoader';
 
 // ─── Landing page for guests ───────────────────────────────────────────────────
 
@@ -438,11 +439,7 @@ export default function HomePage() {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600" />
-      </div>
-    );
+    return <CatLoader message="Loading your dashboard..." />;
   }
 
   return user ? <Dashboard /> : <GuestHome />;
