@@ -86,6 +86,35 @@ export const materialController = {
       throw new AppError('You can only upload materials to subjects in your own major', 403);
     }
 
+    // ── Storage limit check ──────────────────────────────────────
+    const university = await prisma.university.findUnique({
+      where: { id: universityId },
+      select: { storageLimitBytes: true },
+    });
+
+    if (university) {
+      const usageResult = await prisma.$queryRaw<[{ total: bigint | null }]>`
+        SELECT COALESCE(SUM(m."fileSize"), 0) AS total
+        FROM "Material" m
+        JOIN "Subject" s ON m."subjectId" = s."id"
+        JOIN "Semester" sem ON s."semesterId" = sem."id"
+        JOIN "Major" maj ON sem."majorId" = maj."id"
+        WHERE maj."universityId" = ${universityId}
+          AND m."isDeleted" = false
+      `;
+      const currentUsage = Number(usageResult[0]?.total ?? 0);
+      const limit = Number(university.storageLimitBytes);
+
+      if (currentUsage + file.size > limit) {
+        const usedMB = (currentUsage / (1024 * 1024)).toFixed(1);
+        const limitMB = (limit / (1024 * 1024)).toFixed(0);
+        throw new AppError(
+          `Storage limit exceeded. Your university has used ${usedMB} MB of ${limitMB} MB. This file (${(file.size / (1024 * 1024)).toFixed(1)} MB) would exceed the limit.`,
+          413
+        );
+      }
+    }
+
     const parsedChapters = chapters ? (typeof chapters === 'string' ? JSON.parse(chapters) : chapters) : [];
     const parsedTopicIds = topicIds ? (typeof topicIds === 'string' ? JSON.parse(topicIds) : topicIds) : [];
 
@@ -202,6 +231,38 @@ export const materialController = {
 
     // If new file uploaded, create new version
     if (file) {
+      // ── Storage limit check ──────────────────────────────────────
+      const universityId = existing.subject.semester.major.universityId;
+      const university = await prisma.university.findUnique({
+        where: { id: universityId },
+        select: { storageLimitBytes: true },
+      });
+
+      if (university) {
+        const usageResult = await prisma.$queryRaw<[{ total: bigint | null }]>`
+          SELECT COALESCE(SUM(m."fileSize"), 0) AS total
+          FROM "Material" m
+          JOIN "Subject" s ON m."subjectId" = s."id"
+          JOIN "Semester" sem ON s."semesterId" = sem."id"
+          JOIN "Major" maj ON sem."majorId" = maj."id"
+          WHERE maj."universityId" = ${universityId}
+            AND m."isDeleted" = false
+        `;
+        const currentUsage = Number(usageResult[0]?.total ?? 0);
+        const limit = Number(university.storageLimitBytes);
+        // Net change: new file size minus the old file size being replaced
+        const netIncrease = file.size - (existing.fileSize || 0);
+
+        if (netIncrease > 0 && currentUsage + netIncrease > limit) {
+          const usedMB = (currentUsage / (1024 * 1024)).toFixed(1);
+          const limitMB = (limit / (1024 * 1024)).toFixed(0);
+          throw new AppError(
+            `Storage limit exceeded. Your university has used ${usedMB} MB of ${limitMB} MB. This file (${(file.size / (1024 * 1024)).toFixed(1)} MB) would exceed the limit.`,
+            413
+          );
+        }
+      }
+
       const newVersionNumber = existing.currentVersion + 1;
 
       // Upload new file to R2 Storage
@@ -392,6 +453,11 @@ export const materialController = {
 
     if (!existing) {
       throw new AppError('Material not found', 404);
+    }
+
+    // Only ADMIN can permanently delete
+    if (req.user!.role !== 'ADMIN') {
+      throw new AppError('Only Admins can permanently delete materials', 403);
     }
 
     await activityService.log({
@@ -715,12 +781,15 @@ export const materialController = {
       data: { downloadCount: { increment: 1 } },
     });
 
-    await activityService.log({
-      action: 'DOWNLOAD',
-      userId: req.user?.userId || 'anonymous',
-      universityId: material.subject.semester.major.universityId,
-      materialId,
-    });
+    // Only log activity if user is authenticated (anonymous downloads skip activity log to avoid FK violation)
+    if (req.user?.userId) {
+      await activityService.log({
+        action: 'DOWNLOAD',
+        userId: req.user.userId,
+        universityId: material.subject.semester.major.universityId,
+        materialId,
+      });
+    }
 
     if (material.uploaderId) {
       await scoringService.recalculateScore(material.uploaderId);
