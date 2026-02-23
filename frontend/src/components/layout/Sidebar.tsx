@@ -234,62 +234,62 @@ export default function Sidebar() {
                     onClick={() => setOpen(false)}
                   />
                 )}
+              </>
+            )}
 
-                {/* Storage Tracker */}
-                {storage && (
-                  <div className="mt-2">
-                    {isExpanded ? (
-                      <div className="rounded-xl bg-surface-50 dark:bg-surface-900/50 p-3 mx-1">
-                        <div className="flex items-center gap-2 mb-2">
-                          <HardDrive className="h-4 w-4 text-surface-500 dark:text-surface-400" />
-                          <span className="text-xs font-semibold text-surface-700 dark:text-surface-300">Storage</span>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-surface-200 dark:bg-surface-700 overflow-hidden mb-1.5">
-                          <div
-                            className={`h-full rounded-full transition-all duration-500 ${
-                              storage.percentUsed >= 90
-                                ? 'bg-red-500'
-                                : storage.percentUsed >= 70
-                                ? 'bg-amber-500'
-                                : 'bg-brand-500'
-                            }`}
-                            style={{ width: `${Math.min(storage.percentUsed, 100)}%` }}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] text-surface-500 dark:text-surface-400">
-                            {formatBytes(storage.storageUsedBytes)} / {formatBytes(storage.storageLimitBytes)}
-                          </span>
-                          <span className={`text-[10px] font-medium ${
-                            storage.percentUsed >= 90
-                              ? 'text-red-500'
-                              : storage.percentUsed >= 70
-                              ? 'text-amber-500'
-                              : 'text-surface-500 dark:text-surface-400'
-                          }`}>
-                            {storage.percentUsed}%
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex justify-center px-3 py-2.5 group relative">
-                        <div className="relative h-5 w-5">
-                          <HardDrive className={`h-5 w-5 ${
-                            storage.percentUsed >= 90
-                              ? 'text-red-500'
-                              : storage.percentUsed >= 70
-                              ? 'text-amber-500'
-                              : 'text-surface-500 dark:text-surface-400'
-                          }`} />
-                        </div>
-                        <span className="absolute left-14 z-50 hidden group-hover:flex items-center whitespace-nowrap rounded-lg bg-surface-900 px-2.5 py-1.5 text-xs text-white dark:bg-surface-100 dark:text-surface-900 shadow-lg pointer-events-none">
-                          {formatBytes(storage.storageUsedBytes)} / {formatBytes(storage.storageLimitBytes)} ({storage.percentUsed}%)
-                        </span>
-                      </div>
-                    )}
+            {/* Storage Tracker – visible for all users with a university */}
+            {user.university && storage && (
+              <div className="mt-2">
+                {isExpanded ? (
+                  <div className="rounded-xl bg-surface-50 dark:bg-surface-900/50 p-3 mx-1">
+                    <div className="flex items-center gap-2 mb-2">
+                      <HardDrive className="h-4 w-4 text-surface-500 dark:text-surface-400" />
+                      <span className="text-xs font-semibold text-surface-700 dark:text-surface-300">Storage</span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-surface-200 dark:bg-surface-700 overflow-hidden mb-1.5">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          storage.percentUsed >= 90
+                            ? 'bg-red-500'
+                            : storage.percentUsed >= 70
+                            ? 'bg-amber-500'
+                            : 'bg-brand-500'
+                        }`}
+                        style={{ width: `${Math.min(storage.percentUsed, 100)}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-surface-500 dark:text-surface-400">
+                        {formatBytes(storage.storageUsedBytes)} / {formatBytes(storage.storageLimitBytes)}
+                      </span>
+                      <span className={`text-[10px] font-medium ${
+                        storage.percentUsed >= 90
+                          ? 'text-red-500'
+                          : storage.percentUsed >= 70
+                          ? 'text-amber-500'
+                          : 'text-surface-500 dark:text-surface-400'
+                      }`}>
+                        {storage.percentUsed}%
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex justify-center px-3 py-2.5 group relative">
+                    <div className="relative h-5 w-5">
+                      <HardDrive className={`h-5 w-5 ${
+                        storage.percentUsed >= 90
+                          ? 'text-red-500'
+                          : storage.percentUsed >= 70
+                          ? 'text-amber-500'
+                          : 'text-surface-500 dark:text-surface-400'
+                      }`} />
+                    </div>
+                    <span className="absolute left-14 z-50 hidden group-hover:flex items-center whitespace-nowrap rounded-lg bg-surface-900 px-2.5 py-1.5 text-xs text-white dark:bg-surface-100 dark:text-surface-900 shadow-lg pointer-events-none">
+                      {formatBytes(storage.storageUsedBytes)} / {formatBytes(storage.storageLimitBytes)} ({storage.percentUsed}%)
+                    </span>
                   </div>
                 )}
-              </>
+              </div>
             )}
           </>
         )}
