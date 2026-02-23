@@ -15,11 +15,13 @@ function CreateGroupForm() {
   const prefillEmail = searchParams.get('email') || '';
   const prefillName = searchParams.get('name') || '';
 
-  const domain = prefillEmail.split('@')[1]?.toLowerCase() || '';
+  // Use email from query params, or fall back to logged-in session email
+  const effectiveEmail = prefillEmail || session?.user?.email || '';
+  const domain = effectiveEmail.split('@')[1]?.toLowerCase() || '';
 
   const [universityName, setUniversityName] = useState('');
-  const [email] = useState(prefillEmail);
-  const [displayName, setDisplayName] = useState(prefillName);
+  const [email] = useState(effectiveEmail);
+  const [displayName, setDisplayName] = useState(prefillName || session?.user?.user_metadata?.full_name || '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [viewAccess, setViewAccess] = useState<'PUBLIC' | 'UNIVERSITY_ONLY'>('UNIVERSITY_ONLY');
@@ -75,7 +77,7 @@ function CreateGroupForm() {
     }
   };
 
-  if (!prefillEmail || !domain) {
+  if (!effectiveEmail || !domain) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
         <div className="text-center space-y-4">

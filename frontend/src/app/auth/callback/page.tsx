@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createSupabaseClient } from '@/lib/supabase';
+import { api } from '@/lib/api';
 import BrandLogo from '@/components/BrandLogo';
 import CatLoader from '@/components/ui/CatLoader';
 
@@ -13,9 +14,30 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     const supabase = createSupabaseClient();
 
-    // Supabase will automatically handle the hash fragment / code exchange
-    // via the onAuthStateChange listener in auth.tsx.
-    // We just need to wait for the session to be established, then redirect.
+    /**
+     * After OAuth / email-verification callback, check whether the user's
+     * email domain already has a university group.  If not, redirect them
+     * to create-group so they can set one up.
+     */
+    const redirectBasedOnUniversity = async (email: string) => {
+      const domain = email.split('@')[1]?.toLowerCase();
+      if (!domain) return '/';
+
+      // Skip domain check for generic providers (gmail, outlook, etc.)
+      const genericDomains = ['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'icloud.com', 'protonmail.com', 'live.com'];
+      if (genericDomains.includes(domain)) return '/';
+
+      try {
+        const result = await api.auth.checkDomain(domain);
+        if (!result.exists) {
+          return `/auth/create-group?email=${encodeURIComponent(email)}`;
+        }
+      } catch {
+        // If check fails, just go home
+      }
+      return '/';
+    };
+
     const handleCallback = async () => {
       try {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -26,18 +48,17 @@ export default function AuthCallbackPage() {
         }
 
         if (session) {
-          // Session established — redirect to home
-          router.replace('/');
+          const dest = await redirectBasedOnUniversity(session.user.email || '');
+          router.replace(dest);
         } else {
           // No session yet — the onAuthStateChange might still be processing
           // Wait a moment and check again
           setTimeout(async () => {
             const { data: { session: retrySession } } = await supabase.auth.getSession();
             if (retrySession) {
-              router.replace('/');
+              const dest = await redirectBasedOnUniversity(retrySession.user.email || '');
+              router.replace(dest);
             } else {
-              // Still no session — might be an email verification callback
-              // Supabase auto-verifies and creates session from the link
               setError('Unable to complete sign in. Please try logging in again.');
             }
           }, 2000);

@@ -39,6 +39,21 @@ function LoginContent() {
 
     try {
       await login(email, password);
+
+      // After login, check if the user's domain has a university group
+      const domain = email.split('@')[1]?.toLowerCase();
+      const genericDomains = ['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'icloud.com', 'protonmail.com', 'live.com'];
+      if (domain && !genericDomains.includes(domain)) {
+        try {
+          const domainCheck = await api.auth.checkDomain(domain);
+          if (!domainCheck.exists) {
+            router.push(`/auth/create-group?email=${encodeURIComponent(email)}`);
+            return;
+          }
+        } catch {
+          // If check fails, continue to normal redirect
+        }
+      }
       router.push(redirectTo);
     } catch (err: any) {
       // Login failed — check if the domain has a university group
