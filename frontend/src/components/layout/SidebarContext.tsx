@@ -20,11 +20,12 @@ const SidebarContext = createContext<SidebarContextType>({
 
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem('sidebarExpanded');
     if (stored !== null) setExpanded(stored === 'true');
+    // default is collapsed; only restore if user explicitly pinned it
   }, []);
 
   const toggleExpanded = () => {

@@ -8,8 +8,8 @@ import { api } from '@/lib/api';
 import { useEffect, useState } from 'react';
 import {
   Home, Search, University, Trophy, Shield, User,
-  Bookmark, FolderOpen, ChevronRight, ChevronLeft,
-  ChevronDown, Settings, X, BookMarked,
+  Bookmark, FolderOpen,
+  ChevronDown, Settings, X, BookMarked, Pin, PinOff,
 } from 'lucide-react';
 
 interface Collection {
@@ -69,6 +69,10 @@ export default function Sidebar() {
   const pathname = usePathname();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
+
+  // On desktop: expand when hovered OR when pinned open
+  const isExpanded = expanded || hovered;
 
   // Load bookmark collections when logged in
   useEffect(() => {
@@ -84,18 +88,20 @@ export default function Sidebar() {
   const sidebarContent = (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <div className={`flex h-14 items-center border-b border-surface-200 dark:border-surface-800 flex-shrink-0 ${expanded ? 'justify-between px-4' : 'justify-center'}`}>
-        {expanded && (
+      <div className={`flex h-14 items-center border-b border-surface-200 dark:border-surface-800 flex-shrink-0 ${isExpanded ? 'justify-between px-4' : 'justify-center'}`}>
+        {isExpanded && (
           <span className="text-sm font-semibold text-surface-700 dark:text-surface-300 truncate">
             Navigation
           </span>
         )}
+        {/* Pin toggle — only visible when hovered or already pinned */}
         <button
           onClick={toggleExpanded}
-          className="hidden lg:flex h-7 w-7 items-center justify-center rounded-lg text-surface-500 hover:bg-surface-100 hover:text-surface-700 dark:hover:bg-surface-800 dark:hover:text-surface-300 transition-colors"
-          aria-label="Toggle sidebar"
+          className="hidden lg:flex h-7 w-7 items-center justify-center rounded-lg text-surface-400 hover:bg-surface-100 hover:text-surface-700 dark:hover:bg-surface-800 dark:hover:text-surface-300 transition-colors"
+          aria-label={expanded ? 'Unpin sidebar' : 'Pin sidebar open'}
+          title={expanded ? 'Unpin (auto-collapse on leave)' : 'Pin open'}
         >
-          {expanded ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          {expanded ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
         </button>
         {/* Mobile close */}
         <button
@@ -110,14 +116,14 @@ export default function Sidebar() {
       <nav className="flex-1 overflow-y-auto p-2 space-y-0.5">
         {/* Main */}
         <div className="space-y-0.5">
-          <NavItem href="/" icon={Home} label="Home" expanded={expanded} active={isActive('/')} onClick={() => setOpen(false)} />
-          <NavItem href="/search" icon={Search} label="Search" expanded={expanded} active={isActive('/search')} onClick={() => setOpen(false)} />
-          <NavItem href="/universities" icon={University} label="Universities" expanded={expanded} active={pathname === '/universities'} onClick={() => setOpen(false)} />
+          <NavItem href="/" icon={Home} label="Home" expanded={isExpanded} active={isActive('/')} onClick={() => setOpen(false)} />
+          <NavItem href="/search" icon={Search} label="Search" expanded={isExpanded} active={isActive('/search')} onClick={() => setOpen(false)} />
+          <NavItem href="/universities" icon={University} label="Universities" expanded={isExpanded} active={pathname === '/universities'} onClick={() => setOpen(false)} />
           {user && (
-            <NavItem href="/leaderboard" icon={Trophy} label="Leaderboard" expanded={expanded} active={isActive('/leaderboard')} onClick={() => setOpen(false)} />
+            <NavItem href="/leaderboard" icon={Trophy} label="Leaderboard" expanded={isExpanded} active={isActive('/leaderboard')} onClick={() => setOpen(false)} />
           )}
           {user?.role === 'ADMIN' && (
-            <NavItem href="/admin" icon={Shield} label="Admin Panel" expanded={expanded} active={isActive('/admin')} onClick={() => setOpen(false)} />
+            <NavItem href="/admin" icon={Shield} label="Admin Panel" expanded={isExpanded} active={isActive('/admin')} onClick={() => setOpen(false)} />
           )}
         </div>
 
@@ -126,7 +132,7 @@ export default function Sidebar() {
             <div className="my-2 border-t border-surface-200 dark:border-surface-800" />
 
             {/* Profile */}
-            <NavItem href="/profile" icon={User} label="My Profile" expanded={expanded} active={isActive('/profile')} onClick={() => setOpen(false)} />
+            <NavItem href="/profile" icon={User} label="My Profile" expanded={isExpanded} active={isActive('/profile')} onClick={() => setOpen(false)} />
 
             {/* My Collections */}
             <div>
@@ -139,7 +145,7 @@ export default function Sidebar() {
                 }`}
               >
                 <BookMarked className="h-5 w-5 flex-shrink-0" />
-                {expanded && (
+                {isExpanded && (
                   <>
                     <span className="flex-1 text-left truncate">Collections</span>
                     {collections.length > 0 && (
@@ -150,14 +156,14 @@ export default function Sidebar() {
                     <ChevronDown className={`h-3.5 w-3.5 ml-1 transition-transform ${collectionsOpen ? 'rotate-180' : ''}`} />
                   </>
                 )}
-                {!expanded && (
+                {!isExpanded && (
                   <span className="absolute left-14 z-50 hidden group-hover:flex items-center whitespace-nowrap rounded-lg bg-surface-900 px-2.5 py-1.5 text-xs text-white dark:bg-surface-100 dark:text-surface-900 shadow-lg pointer-events-none">
                     Collections
                   </span>
                 )}
               </button>
 
-              {expanded && collectionsOpen && (
+              {isExpanded && collectionsOpen && (
                 <div className="ml-4 mt-0.5 space-y-0.5 border-l-2 border-surface-200 dark:border-surface-700 pl-3">
                   {collections.length === 0 ? (
                     <p className="px-2 py-1.5 text-xs text-surface-400 dark:text-surface-500">No collections yet</p>
@@ -197,7 +203,7 @@ export default function Sidebar() {
                   href={`/university/${user.university.slug}`}
                   icon={University}
                   label="My University"
-                  expanded={expanded}
+                  expanded={isExpanded}
                   active={isActive(`/university/${user.university.slug}`) && !pathname.endsWith('/settings')}
                   onClick={() => setOpen(false)}
                 />
@@ -206,7 +212,7 @@ export default function Sidebar() {
                     href={`/university/${user.university.slug}/settings`}
                     icon={Settings}
                     label="University Settings"
-                    expanded={expanded}
+                    expanded={isExpanded}
                     active={pathname.endsWith('/settings')}
                     onClick={() => setOpen(false)}
                   />
@@ -220,7 +226,7 @@ export default function Sidebar() {
       {/* Footer */}
       {!user && (
         <div className="flex-shrink-0 border-t border-surface-200 dark:border-surface-800 p-2">
-          {expanded ? (
+          {isExpanded ? (
             <div className="flex gap-1.5 px-1">
               <Link href="/auth/login" onClick={() => setOpen(false)} className="btn-ghost flex-1 text-center text-xs py-1.5">Log in</Link>
               <Link href="/auth/register" onClick={() => setOpen(false)} className="btn-primary flex-1 text-center text-xs py-1.5">Sign up</Link>
@@ -239,8 +245,10 @@ export default function Sidebar() {
     <>
       {/* Desktop sidebar */}
       <aside
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
         className={`hidden lg:flex flex-col sticky top-14 h-[calc(100vh-3.5rem)] border-r border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-950 transition-all duration-200 ease-in-out flex-shrink-0 ${
-          expanded ? 'w-60' : 'w-[68px]'
+          isExpanded ? 'w-60' : 'w-[68px]'
         }`}
       >
         {sidebarContent}
