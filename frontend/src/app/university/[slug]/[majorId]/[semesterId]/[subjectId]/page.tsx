@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { useRequireAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import MaterialCard from '@/components/material/MaterialCard';
 import UploadForm from '@/components/material/UploadForm';
@@ -21,7 +21,7 @@ export default function SubjectPage() {
     slug: string; majorId: string; semesterId: string; subjectId: string;
   }>();
   const { slug, majorId, semesterId, subjectId } = params;
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useRequireAuth();
 
   const [subject, setSubject] = useState<any>(null);
   const [materials, setMaterials] = useState<any[]>([]);
@@ -70,6 +70,7 @@ export default function SubjectPage() {
   }, [subjectId, page, sortBy, search, materialType, examType]);
 
   useEffect(() => {
+    if (authLoading) return;
     Promise.all([
       api.structure.getSubject(subjectId),
       api.materials.getQuestionPapers(subjectId),
@@ -78,11 +79,12 @@ export default function SubjectPage() {
       setQuestionPapers(qp);
     }).catch(console.error)
       .finally(() => setLoading(false));
-  }, [subjectId]);
+  }, [subjectId, authLoading]);
 
   useEffect(() => {
+    if (authLoading) return;
     fetchMaterials();
-  }, [fetchMaterials]);
+  }, [fetchMaterials, authLoading]);
 
   const handleDownloadSubject = async () => {
     setDownloading(true);

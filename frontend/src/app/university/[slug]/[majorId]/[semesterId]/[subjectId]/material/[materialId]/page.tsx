@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { useRequireAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { formatFileSize, formatDate, formatRelativeTime } from '@/lib/utils';
 import {
@@ -22,7 +22,7 @@ export default function MaterialDetailPage() {
     slug: string; majorId: string; semesterId: string; subjectId: string; materialId: string;
   }>();
   const { slug, majorId, semesterId, subjectId, materialId } = params;
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useRequireAuth();
 
   const [material, setMaterial] = useState<any>(null);
   const [versions, setVersions] = useState<any[]>([]);
@@ -72,7 +72,7 @@ export default function MaterialDetailPage() {
     }
   };
 
-  useEffect(() => { fetchMaterial(); }, [materialId]);
+  useEffect(() => { if (!authLoading) fetchMaterial(); }, [materialId, authLoading]);
 
   useEffect(() => {
     if (user && materialId) {

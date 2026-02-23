@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
 import { createSupabaseClient } from './supabase';
 import { api } from '@/lib/api';
 import { User } from '@/types';
@@ -132,4 +133,23 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
+}
+
+/**
+ * Use in any page that requires the user to be logged in.
+ * Automatically redirects unauthenticated visitors to /auth/login
+ * with a ?redirect= param so they come back after signing in.
+ */
+export function useRequireAuth() {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace(`/auth/login?redirect=${encodeURIComponent(pathname)}`);
+    }
+  }, [user, loading, router, pathname]);
+
+  return { user, loading };
 }

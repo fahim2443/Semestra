@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { useRequireAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { BookOpen, Plus, X, Trash2, Download } from 'lucide-react';
 import { canContributeToUniversity, canDelete } from '@/lib/permissions';
@@ -12,7 +12,7 @@ import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
 
 export default function SemesterPage() {
   const { slug, majorId, semesterId } = useParams<{ slug: string; majorId: string; semesterId: string }>();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useRequireAuth();
   const [subjects, setSubjects] = useState<any[]>([]);
   const [meta, setMeta] = useState<{ university: any; major: any; semester: any }>({ university: null, major: null, semester: null });
   const [loading, setLoading] = useState(true);
@@ -40,7 +40,7 @@ export default function SemesterPage() {
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { fetchData(); }, [slug, majorId, semesterId]);
+  useEffect(() => { if (!authLoading) fetchData(); }, [slug, majorId, semesterId, authLoading]);
 
   const handleAddSubject = async (e: React.FormEvent) => {
     e.preventDefault();

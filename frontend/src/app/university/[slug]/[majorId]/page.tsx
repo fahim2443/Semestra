@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { useRequireAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { Calendar, Plus, X, Trash2, Download } from 'lucide-react';
 import { canContributeToUniversity, canDelete } from '@/lib/permissions';
@@ -12,7 +12,7 @@ import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
 
 export default function MajorPage() {
   const { slug, majorId } = useParams<{ slug: string; majorId: string }>();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useRequireAuth();
   const [semesters, setSemesters] = useState<any[]>([]);
   const [major, setMajor] = useState<any>(null);
   const [university, setUniversity] = useState<any>(null);
@@ -40,7 +40,7 @@ export default function MajorPage() {
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { fetchData(); }, [slug, majorId]);
+  useEffect(() => { if (!authLoading) fetchData(); }, [slug, majorId, authLoading]);
 
   const handleAddSemester = async (e: React.FormEvent) => {
     e.preventDefault();

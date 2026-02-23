@@ -3,18 +3,21 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { useRequireAuth } from '@/lib/auth';
 import { Building2, Users, FolderTree, Globe, Lock } from 'lucide-react';
 
 export default function UniversitiesPage() {
+  const { loading: authLoading } = useRequireAuth();
   const [universities, setUniversities] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (authLoading) return;
     api.universities.list()
       .then(setUniversities)
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, []);
+  }, [authLoading]);
 
   if (loading) {
     return (
