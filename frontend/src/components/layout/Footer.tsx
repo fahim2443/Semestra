@@ -1,5 +1,6 @@
+import Image from 'next/image';
 import Link from 'next/link';
-import { Instagram, Facebook, Mail, Twitter, Music2 } from 'lucide-react';
+import { Instagram, Facebook, Mail, Twitter, Music2, Github } from 'lucide-react';
 
 const SOCIAL_LINKS = [
   {
@@ -14,7 +15,7 @@ const SOCIAL_LINKS = [
   },
   {
     label: 'Email',
-    href: 'mailto:theveloxstudio@gmail.com',
+    href: 'mailto:semestra.edu@gmail.com',
     icon: Mail,
   },
   {
@@ -34,60 +35,101 @@ export default function Footer() {
 
   return (
     <footer className="border-t border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-950 mt-auto">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8">
-        <div className="flex flex-col items-center gap-6 sm:flex-row sm:justify-between">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10">
+
+        {/* Main grid */}
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-3">
 
           {/* Brand */}
-          <div className="text-center sm:text-left">
+          <div>
             <p className="text-sm font-semibold text-surface-800 dark:text-surface-200">Semestra</p>
-            <p className="mt-0.5 text-xs text-surface-500 dark:text-surface-400">
+            <p className="mt-1 text-xs text-surface-500 dark:text-surface-400 leading-relaxed">
               Academic material sharing — built for students, by students.
             </p>
+
+            {/* Social Icons */}
+            <div className="mt-4 flex items-center gap-2">
+              {SOCIAL_LINKS.map(({ label, href, icon: Icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target={href.startsWith('mailto') ? undefined : '_blank'}
+                  rel={href.startsWith('mailto') ? undefined : 'noopener noreferrer'}
+                  aria-label={label}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-surface-400 hover:bg-surface-100 hover:text-surface-700 dark:hover:bg-surface-800 dark:hover:text-surface-200 transition-colors"
+                >
+                  <Icon className="h-4 w-4" />
+                </a>
+              ))}
+            </div>
           </div>
 
-          {/* Links */}
-          <nav className="flex items-center flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-surface-500 dark:text-surface-400">
-            <Link href="/privacy" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors">
-              Privacy Policy
-            </Link>
-            <Link href="/universities" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors">
-              Universities
-            </Link>
-            <Link href="/search" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors">
-              Search
-            </Link>
-            <Link href="/leaderboard" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors">
-              Leaderboard
-            </Link>
-            <a
-              href="mailto:theveloxstudio@gmail.com"
-              className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors"
-            >
-              Contact
-            </a>
-          </nav>
-
-          {/* Social Icons */}
-          <div className="flex items-center gap-3">
-            {SOCIAL_LINKS.map(({ label, href, icon: Icon }) => (
+          {/* Quick Links */}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-surface-400 dark:text-surface-500 mb-3">
+              Quick Links
+            </p>
+            <nav className="flex flex-col gap-2 text-xs text-surface-500 dark:text-surface-400">
+              <Link href="/universities" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors w-fit">
+                Universities
+              </Link>
+              <Link href="/search" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors w-fit">
+                Search
+              </Link>
+              <Link href="/leaderboard" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors w-fit">
+                Leaderboard
+              </Link>
+              <Link href="/privacy" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors w-fit">
+                Privacy Policy
+              </Link>
               <a
-                key={label}
-                href={href}
-                target={href.startsWith('mailto') ? undefined : '_blank'}
-                rel={href.startsWith('mailto') ? undefined : 'noopener noreferrer'}
-                aria-label={label}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-surface-400 hover:bg-surface-100 hover:text-surface-700 dark:hover:bg-surface-800 dark:hover:text-surface-200 transition-colors"
+                href="mailto:theveloxstudio@gmail.com"
+                className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors w-fit"
               >
-                <Icon className="h-4 w-4" />
+                Contact
               </a>
-            ))}
+            </nav>
           </div>
+
+          {/* About the Developer */}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-surface-400 dark:text-surface-500 mb-3">
+              About the Developer
+            </p>
+            <div className="flex items-start gap-3">
+              <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-xl border border-surface-200 dark:border-surface-700">
+                <Image
+                  src="/Fahim.png"
+                  alt="Fahim — Head of Developer, Velox Studio"
+                  fill
+                  className="object-cover"
+                />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-surface-800 dark:text-surface-200">Fahim</p>
+                <p className="mt-0.5 text-xs text-surface-500 dark:text-surface-400 leading-relaxed">
+                  Head of Developer<br />
+                  <span className="font-medium text-brand-500">Velox Studio</span>
+                </p>
+                <a
+                  href="https://github.com/fahim2443"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex items-center gap-1.5 text-xs text-surface-400 hover:text-surface-900 dark:hover:text-surface-100 transition-colors"
+                >
+                  <Github className="h-3.5 w-3.5" />
+                  github.com/fahim2443
+                </a>
+              </div>
+            </div>
+          </div>
+
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-6 border-t border-surface-100 dark:border-surface-800/60 pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-surface-400 dark:text-surface-500">
+        <div className="mt-8 border-t border-surface-100 dark:border-surface-800/60 pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-surface-400 dark:text-surface-500">
           <p>© {year} Semestra · Powered by <span className="font-medium">Velox Studio</span></p>
-          <p>Built with ❤️ for the student community</p>
+          <p>Built with ♥ by Velox Studio</p>
         </div>
       </div>
     </footer>
