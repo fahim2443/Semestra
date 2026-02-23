@@ -70,6 +70,9 @@ export default function Footer() {
               Quick Links
             </p>
             <nav className="flex flex-col gap-2 text-xs text-surface-500 dark:text-surface-400">
+              <Link href="/about" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors w-fit">
+                About
+              </Link>
               <Link href="/universities" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors w-fit">
                 Universities
               </Link>
@@ -111,15 +114,12 @@ export default function Footer() {
                   Head of Developer<br />
                   <span className="font-medium text-brand-500">Velox Studio</span>
                 </p>
-                <a
-                  href="https://github.com/fahim2443"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2 inline-flex items-center gap-1.5 text-xs text-surface-400 hover:text-surface-900 dark:hover:text-surface-100 transition-colors"
+                <Link
+                  href="/about"
+                  className="mt-2 inline-flex items-center gap-1 text-xs text-brand-500 hover:text-brand-600 transition-colors"
                 >
-                  <Github className="h-3.5 w-3.5" />
-                  github.com/fahim2443
-                </a>
+                  View profile →
+                </Link>
               </div>
             </div>
           </div>
