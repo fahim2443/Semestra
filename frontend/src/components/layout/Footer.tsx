@@ -86,7 +86,7 @@ export default function Footer() {
                 Privacy Policy
               </Link>
               <a
-                href="mailto:theveloxstudio@gmail.com"
+                href="mailto:semestra.edu@gmail.com"
                 className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors w-fit"
               >
                 Contact

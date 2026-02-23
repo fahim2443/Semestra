@@ -41,9 +41,9 @@ const SOCIAL_LINKS = [
   },
   {
     label: 'Email',
-    href: 'mailto:theveloxstudio@gmail.com',
+    href: 'mailto:semestra.edu@gmail.com',
     icon: Mail,
-    handle: 'theveloxstudio@gmail.com',
+    handle: 'semestra.edu@gmail.com',
   },
 ];
 

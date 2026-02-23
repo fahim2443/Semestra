@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   const EFFECTIVE_DATE = 'February 23, 2026';
-  const CONTACT_EMAIL = 'theveloxstudio@gmail.com';
+  const CONTACT_EMAIL = 'semestra.edu@gmail.com';
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-12">
