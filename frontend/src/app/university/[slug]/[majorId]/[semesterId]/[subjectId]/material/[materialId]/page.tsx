@@ -265,7 +265,7 @@ export default function MaterialDetailPage() {
   };
 
   const canManageComment = (comment: any) =>
-    user && (user.id === comment.authorId || ['ADMIN', 'MODERATOR', 'CLASS_REP'].includes(user.role));
+    user && (user.id === comment.authorId || ['ADMIN', 'CLASS_REP'].includes(user.role));
 
   const handleReport = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -77,11 +77,11 @@ export const materialController = {
       throw new AppError('You can only upload to your own university', 403);
     }
 
-    // Verify user belongs to this major (skip for ADMIN/MODERATOR)
+    // Verify user belongs to this major (skip for ADMIN)
     if (
       req.user!.majorId &&
       req.user!.majorId !== subjectMajorId &&
-      !['ADMIN', 'MODERATOR'].includes(req.user!.role)
+      !['ADMIN'].includes(req.user!.role)
     ) {
       throw new AppError('You can only upload materials to subjects in your own major', 403);
     }

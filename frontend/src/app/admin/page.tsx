@@ -7,12 +7,11 @@ import { api } from '@/lib/api';
 import { Shield, Search, ChevronLeft, ChevronRight, Check, X, UserCog, Building2, ShieldCheck, ShieldX, Flag, ExternalLink, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 import { Report, REPORT_REASON_LABELS, ReportReason, ReportStatus } from '@/types';
 
-const ROLES = ['STUDENT', 'CLASS_REP', 'MODERATOR', 'ADMIN'] as const;
+const ROLES = ['STUDENT', 'CLASS_REP', 'ADMIN'] as const;
 
 const ROLE_COLORS: Record<string, string> = {
   STUDENT: 'bg-gray-100 text-gray-700 dark:bg-surface-800 dark:text-surface-300',
   CLASS_REP: 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300',
-  MODERATOR: 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300',
   ADMIN: 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300',
 };
 

@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import prisma from '../config/database';
 
-type UserRole = 'STUDENT' | 'CLASS_REP' | 'MODERATOR' | 'ADMIN';
+type UserRole = 'STUDENT' | 'CLASS_REP' | 'ADMIN';
 
 export interface AuthPayload {
   userId: string;

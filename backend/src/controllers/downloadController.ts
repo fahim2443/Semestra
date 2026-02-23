@@ -30,7 +30,7 @@ export const downloadController = {
       throw new AppError('Email verification required', 403);
     }
 
-    const allowedRoles = ['STUDENT', 'CLASS_REP', 'MODERATOR', 'ADMIN'];
+    const allowedRoles = ['STUDENT', 'CLASS_REP', 'ADMIN'];
     if (!allowedRoles.includes(user.role)) {
       throw new AppError('Download not available for your role', 403);
     }
@@ -87,7 +87,7 @@ export const downloadController = {
       throw new AppError('Email verification required', 403);
     }
 
-    const allowedRoles = ['STUDENT', 'CLASS_REP', 'MODERATOR', 'ADMIN'];
+    const allowedRoles = ['STUDENT', 'CLASS_REP', 'ADMIN'];
     if (!allowedRoles.includes(user.role)) {
       throw new AppError('Download not available for your role', 403);
     }
@@ -141,7 +141,7 @@ export const downloadController = {
       throw new AppError('Email verification required', 403);
     }
 
-    const allowedRoles = ['STUDENT', 'CLASS_REP', 'MODERATOR', 'ADMIN'];
+    const allowedRoles = ['STUDENT', 'CLASS_REP', 'ADMIN'];
     if (!allowedRoles.includes(user.role)) {
       throw new AppError('Download not available for your role', 403);
     }

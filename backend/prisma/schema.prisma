@@ -155,7 +155,6 @@ model User {
 enum UserRole {
   STUDENT
   CLASS_REP     // Class Representative – can delete files & folders
-  MODERATOR
   ADMIN         // Highest role – full control across all universities
 }
 

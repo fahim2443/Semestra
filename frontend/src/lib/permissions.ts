@@ -10,7 +10,7 @@ import type { User } from '@/types';
  */
 
 const DELETE_ROLES = ['CLASS_REP', 'ADMIN'] as const;
-const ELEVATED_ROLES = ['CLASS_REP', 'MODERATOR', 'ADMIN'] as const;
+const ELEVATED_ROLES = ['CLASS_REP', 'ADMIN'] as const;
 
 /** User belongs to a university (not a Gmail-only viewer). */
 export function hasUniversity(user: User | null | undefined): boolean {

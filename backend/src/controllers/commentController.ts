@@ -214,7 +214,7 @@ export const commentController = {
       if (!comment) return res.status(404).json({ error: 'Comment not found' });
       if (comment.isDeleted) return res.status(400).json({ error: 'Already deleted' });
 
-      const privileged = ['ADMIN', 'MODERATOR', 'CLASS_REP'].includes(user.role);
+      const privileged = ['ADMIN', 'CLASS_REP'].includes(user.role);
       if (comment.authorId !== userId && !privileged) {
         return res.status(403).json({ error: 'You can only delete your own comments' });
       }

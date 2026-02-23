@@ -3,7 +3,7 @@ import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { notificationService } from '../services/notificationService';
 
-const VALID_ROLES = ['STUDENT', 'CLASS_REP', 'MODERATOR', 'ADMIN'];
+const VALID_ROLES = ['STUDENT', 'CLASS_REP', 'ADMIN'];
 
 export const adminController = {
   /**
@@ -67,7 +67,7 @@ export const adminController = {
   /**
    * Update a user's role (ADMIN only)
    * PATCH /api/admin/users/:userId/role
-   * Body: { role: 'STUDENT' | 'CLASS_REP' | 'MODERATOR' | 'ADMIN' }
+   * Body: { role: 'STUDENT' | 'CLASS_REP' | 'ADMIN' }
    */
   async updateUserRole(req: Request, res: Response): Promise<void> {
     const userId = req.params.userId as string;

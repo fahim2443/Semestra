@@ -21,7 +21,7 @@ export default function MajorSelectBanner() {
 
   // Only show for regular students/class-reps who have a university but no major yet
   const shouldShow = user && user.university && !user.major && !dismissed
-    && user.role !== 'ADMIN' && user.role !== 'MODERATOR';
+    && user.role !== 'ADMIN';
 
   useEffect(() => {
     if (shouldShow && user.university) {

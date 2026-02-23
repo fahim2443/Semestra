@@ -491,7 +491,7 @@ export default function SubjectPage() {
                           Fulfill
                         </button>
                         {(user.id === req.requesterId ||
-                          ['ADMIN', 'MODERATOR', 'CLASS_REP'].includes(user.role)) && (
+                          ['ADMIN', 'CLASS_REP'].includes(user.role)) && (
                           <button
                             onClick={() => handleCloseRequest(req.id)}
                             className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"

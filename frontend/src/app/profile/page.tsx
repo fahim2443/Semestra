@@ -175,7 +175,7 @@ export default function ProfilePage() {
                 <Building2 className="h-4 w-4" />
                 <span className="font-medium">{user.university!.name}</span>
               </div>
-            ) : user.role === 'ADMIN' || user.role === 'MODERATOR' ? (
+            ) : user.role === 'ADMIN' ? (
               <div className="flex items-center gap-1.5 mt-2 text-sm text-purple-600 dark:text-purple-400">
                 <Globe className="h-4 w-4" />
                 <span className="font-medium">System-wide access — all universities</span>
@@ -380,7 +380,7 @@ export default function ProfilePage() {
       )}
 
       {/* Info for non-university users */}
-      {!hasUniversity && user.role !== 'ADMIN' && user.role !== 'MODERATOR' && (
+      {!hasUniversity && user.role !== 'ADMIN' && (
         <div className="card text-center py-10">
           <Globe className="h-10 w-10 mx-auto mb-3 text-gray-300 dark:text-surface-600" />
           <h2 className="text-lg font-semibold text-gray-700 dark:text-surface-300 mb-1">Public Viewer</h2>

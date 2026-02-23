@@ -218,8 +218,8 @@ export const requestController = {
         return res.status(400).json({ error: 'Material must belong to the same subject as the request' });
       }
 
-      // Only material uploader or admin/moderator/CR may fulfill
-      const privileged = ['ADMIN', 'MODERATOR', 'CLASS_REP'].includes(user.role);
+      // Only material uploader or admin/CR may fulfill
+      const privileged = ['ADMIN', 'CLASS_REP'].includes(user.role);
       if (material.uploaderId !== userId && !privileged) {
         return res.status(403).json({ error: 'Only the material uploader can fulfill this request' });
       }
@@ -291,9 +291,9 @@ export const requestController = {
         return res.status(400).json({ error: 'Request is already closed' });
       }
 
-      const privileged = ['ADMIN', 'MODERATOR', 'CLASS_REP'].includes(user.role);
+      const privileged = ['ADMIN', 'CLASS_REP'].includes(user.role);
       if (materialRequest.requesterId !== userId && !privileged) {
-        return res.status(403).json({ error: 'Only the requester or a moderator can close this request' });
+        return res.status(403).json({ error: 'Only the requester or a CR/admin can close this request' });
       }
 
       const updated = await prisma.materialRequest.update({
