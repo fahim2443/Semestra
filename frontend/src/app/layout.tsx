@@ -5,6 +5,7 @@ import ThemeProvider from '@/components/ThemeProvider';
 import Navbar from '@/components/layout/Navbar';
 import Sidebar from '@/components/layout/Sidebar';
 import { SidebarProvider } from '@/components/layout/SidebarContext';
+import Footer from '@/components/layout/Footer';
 import VerificationBanner from '@/components/VerificationBanner';
 
 export const metadata: Metadata = {
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     </div>
                   </main>
                 </div>
+                <Footer />
               </div>
             </SidebarProvider>
           </AuthProvider>
