@@ -30,6 +30,11 @@ function RegisterForm() {
 
   const checkDomain = useCallback(async (domain: string) => {
     if (!domain || domain.length < 3 || !domain.includes('.')) return;
+    const genericDomains = ['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'icloud.com', 'protonmail.com', 'live.com'];
+    if (genericDomains.includes(domain)) {
+      setDomainStatus('idle');
+      return;
+    }
     setDomainStatus('checking');
     try {
       const result = await api.auth.checkDomain(domain);
@@ -41,7 +46,9 @@ function RegisterForm() {
         setDomainUniversity(null);
       }
     } catch {
-      setDomainStatus('idle');
+      // API unreachable — for university domains, assume no group exists
+      setDomainStatus('not-found');
+      setDomainUniversity(null);
     }
   }, []);
 
@@ -87,7 +94,9 @@ function RegisterForm() {
           return;
         }
       } catch {
-        // If check fails, continue with registration
+        // API unreachable — for university domains, assume no group and redirect
+        router.push(`/auth/create-group?email=${encodeURIComponent(email)}&name=${encodeURIComponent(displayName)}`);
+        return;
       } finally {
         setLoading(false);
       }
@@ -108,7 +117,9 @@ function RegisterForm() {
             return;
           }
         } catch {
-          // If check fails, continue normally
+          // API unreachable — for university domains, still redirect to create-group
+          router.push(`/auth/create-group?email=${encodeURIComponent(email)}&name=${encodeURIComponent(displayName)}`);
+          return;
         }
       }
 

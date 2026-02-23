@@ -48,30 +48,54 @@ export default function AuthCallbackPage() {
 
     const handleCallback = async () => {
       try {
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        let email = '';
 
-        if (sessionError) {
-          setError(sessionError.message);
-          return;
+        // ── Step 1: Handle PKCE code exchange (Supabase OAuth flow) ──
+        const url = new URL(window.location.href);
+        const code = url.searchParams.get('code');
+
+        if (code) {
+          // PKCE flow: exchange the ?code= param for a session
+          const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+          if (exchangeError) {
+            console.error('Code exchange failed:', exchangeError.message);
+            // Don't bail yet — fall through to getSession in case tokens are in hash
+          } else if (data.session) {
+            email = data.session.user.email || '';
+          }
         }
 
-        if (session) {
-          const dest = await redirectBasedOnUniversity(session.user.email || '');
+        // ── Step 2: If no session from code exchange, try getSession ──
+        // (handles hash-based implicit flow, refresh tokens, etc.)
+        if (!email) {
+          const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+          if (sessionError) {
+            setError(sessionError.message);
+            return;
+          }
+          if (session) {
+            email = session.user.email || '';
+          }
+        }
+
+        // ── Step 3: Still no session — wait and retry ──
+        if (!email) {
+          await new Promise(r => setTimeout(r, 2000));
+          const { data: { session: retrySession } } = await supabase.auth.getSession();
+          if (retrySession) {
+            email = retrySession.user.email || '';
+          }
+        }
+
+        // ── Step 4: Redirect based on university domain ──
+        if (email) {
+          const dest = await redirectBasedOnUniversity(email);
           router.replace(dest);
         } else {
-          // No session yet — the onAuthStateChange might still be processing
-          // Wait a moment and check again
-          setTimeout(async () => {
-            const { data: { session: retrySession } } = await supabase.auth.getSession();
-            if (retrySession) {
-              const dest = await redirectBasedOnUniversity(retrySession.user.email || '');
-              router.replace(dest);
-            } else {
-              setError('Unable to complete sign in. Please try logging in again.');
-            }
-          }, 2000);
+          setError('Unable to complete sign in. Please try logging in again.');
         }
-      } catch {
+      } catch (err) {
+        console.error('Callback error:', err);
         setError('Something went wrong. Please try again.');
       }
     };
