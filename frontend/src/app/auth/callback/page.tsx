@@ -27,15 +27,23 @@ export default function AuthCallbackPage() {
       const genericDomains = ['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'icloud.com', 'protonmail.com', 'live.com'];
       if (genericDomains.includes(domain)) return '/';
 
-      try {
-        const result = await api.auth.checkDomain(domain);
-        if (!result.exists) {
-          return `/auth/create-group?email=${encodeURIComponent(email)}`;
+      // Retry domain check up to 3 times (backend might still be waking up)
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const result = await api.auth.checkDomain(domain);
+          if (!result.exists) {
+            return `/auth/create-group?email=${encodeURIComponent(email)}`;
+          }
+          // University exists — go home
+          return '/';
+        } catch {
+          // Wait before retrying
+          if (attempt < 2) await new Promise(r => setTimeout(r, 1000));
         }
-      } catch {
-        // If check fails, just go home
       }
-      return '/';
+      // All retries failed — still redirect to create-group for university domains
+      // rather than silently dropping the user on the homepage
+      return `/auth/create-group?email=${encodeURIComponent(email)}`;
     };
 
     const handleCallback = async () => {

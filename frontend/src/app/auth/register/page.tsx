@@ -75,11 +75,43 @@ function RegisterForm() {
       return;
     }
 
+    // If domain check is still idle or checking, run it now before proceeding
+    const domain = email.split('@')[1]?.toLowerCase();
+    const genericDomains = ['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'icloud.com', 'protonmail.com', 'live.com'];
+    if (domain && !genericDomains.includes(domain) && (domainStatus === 'idle' || domainStatus === 'checking')) {
+      setLoading(true);
+      try {
+        const result = await api.auth.checkDomain(domain);
+        if (!result.exists) {
+          router.push(`/auth/create-group?email=${encodeURIComponent(email)}&name=${encodeURIComponent(displayName)}`);
+          return;
+        }
+      } catch {
+        // If check fails, continue with registration
+      } finally {
+        setLoading(false);
+      }
+    }
+
     setLoading(true);
     setError('');
 
     try {
       const { session } = await register(email, password, displayName);
+
+      // After registration, recheck domain and redirect to create-group if needed
+      if (domain && !genericDomains.includes(domain)) {
+        try {
+          const domainCheck = await api.auth.checkDomain(domain);
+          if (!domainCheck.exists) {
+            router.push(`/auth/create-group?email=${encodeURIComponent(email)}&name=${encodeURIComponent(displayName)}`);
+            return;
+          }
+        } catch {
+          // If check fails, continue normally
+        }
+      }
+
       if (session) {
         // Email confirmation disabled — user is logged in immediately
         router.push('/');
