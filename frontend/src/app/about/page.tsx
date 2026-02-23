@@ -171,15 +171,6 @@ export default function AboutPage() {
           >
             Browse Universities
           </Link>
-          <a
-            href="https://github.com/fahim2443/Semestra"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 px-4 py-2 text-xs font-medium text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
-          >
-            <Github className="h-3.5 w-3.5" />
-            View Source
-          </a>
         </div>
       </div>
 
@@ -207,12 +198,6 @@ export default function AboutPage() {
           ))}
         </div>
       </div>
-
-      {/* Footer credit */}
-      <p className="mt-10 text-center text-xs text-surface-400 dark:text-surface-500">
-        © {new Date().getFullYear()} Semestra · Built with ♥ by{' '}
-        <a href="https://veloxstudio.tech/" target="_blank" rel="noopener noreferrer" className="font-medium text-surface-500 dark:text-surface-400 hover:underline">Velox Studio</a>
-      </p>
     </div>
   );
 }
