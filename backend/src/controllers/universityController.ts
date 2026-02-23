@@ -259,4 +259,41 @@ export const universityController = {
       hasVoted: !!userVote,
     });
   },
+
+  // ─── Get storage usage for a university ──────────────────────────
+
+  async getStorageUsage(req: Request, res: Response): Promise<void> {
+    const universityId = getStringParam(req.params.id);
+
+    const university = await prisma.university.findUnique({
+      where: { id: universityId },
+      select: { id: true, storageLimitBytes: true },
+    });
+
+    if (!university) {
+      throw new AppError('University not found', 404);
+    }
+
+    // Sum file sizes of all non-deleted materials belonging to this university
+    const result = await prisma.$queryRaw<[{ total: bigint | null }]>`
+      SELECT COALESCE(SUM(m."fileSize"), 0) AS total
+      FROM "Material" m
+      JOIN "Subject" s ON m."subjectId" = s."id"
+      JOIN "Semester" sem ON s."semesterId" = sem."id"
+      JOIN "Major" maj ON sem."majorId" = maj."id"
+      WHERE maj."universityId" = ${universityId}
+        AND m."isDeleted" = false
+    `;
+
+    const storageUsedBytes = Number(result[0]?.total ?? 0);
+    const storageLimitBytes = Number(university.storageLimitBytes);
+
+    res.json({
+      storageUsedBytes,
+      storageLimitBytes,
+      percentUsed: storageLimitBytes > 0
+        ? Math.round((storageUsedBytes / storageLimitBytes) * 10000) / 100
+        : 0,
+    });
+  },
 };

@@ -18,6 +18,7 @@ model University {
   logoUrl         String?
   viewAccess      ViewAccess @default(UNIVERSITY_ONLY) // who can view materials
   description     String?
+  storageLimitBytes BigInt  @default(1073741824)  // 1 GB default (free plan)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

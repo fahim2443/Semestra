@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
-import { LogOut, User, Shield, Menu } from 'lucide-react';
+import { LogOut, User, Shield, Menu, CreditCard } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import BrandLogo from '@/components/BrandLogo';
 import NotificationBell from '@/components/NotificationBell';
@@ -33,6 +33,13 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-1">
+          <Link
+            href="/pricing"
+            className="btn-ghost gap-1.5 text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+          >
+            <CreditCard className="h-4 w-4" />
+            <span className="hidden sm:inline">Pricing</span>
+          </Link>
           {user ? (
             <>
               {user.role === 'ADMIN' && (

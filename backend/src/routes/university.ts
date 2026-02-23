@@ -16,4 +16,7 @@ router.patch('/:slug/settings', authenticate, requireRole('CLASS_REP'), wrap(uni
 router.post('/:id/vote-delete', authenticate, wrap(universityController.voteDelete));
 router.get('/:id/vote-delete', authenticate, wrap(universityController.getDeleteVoteStatus));
 
+// Storage usage
+router.get('/:id/storage', authenticate, wrap(universityController.getStorageUsage));
+
 export default router;

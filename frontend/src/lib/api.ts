@@ -75,6 +75,10 @@ export const api = {
       ),
     updateSettings: (slug: string, data: { name?: string; viewAccess?: 'PUBLIC' | 'UNIVERSITY_ONLY'; description?: string }) =>
       request<any>(`/universities/${slug}/settings`, { method: 'PATCH', body: JSON.stringify(data) }),
+    getStorageUsage: (universityId: string) =>
+      request<{ storageUsedBytes: number; storageLimitBytes: number; percentUsed: number }>(
+        `/universities/${universityId}/storage`
+      ),
   },
 
   // Structure
