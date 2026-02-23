@@ -224,18 +224,12 @@ export default function Sidebar() {
       </nav>
 
       {/* Footer */}
-      {!user && (
+      {!user && isExpanded && (
         <div className="flex-shrink-0 border-t border-surface-200 dark:border-surface-800 p-2">
-          {isExpanded ? (
-            <div className="flex gap-1.5 px-1">
-              <Link href="/auth/login" onClick={() => setOpen(false)} className="btn-ghost flex-1 text-center text-xs py-1.5">Log in</Link>
-              <Link href="/auth/register" onClick={() => setOpen(false)} className="btn-primary flex-1 text-center text-xs py-1.5">Sign up</Link>
-            </div>
-          ) : (
-            <Link href="/auth/login" onClick={() => setOpen(false)} className="flex justify-center py-2 text-surface-500 hover:text-surface-900 dark:hover:text-surface-100">
-              <User className="h-5 w-5" />
-            </Link>
-          )}
+          <div className="flex gap-1.5 px-1">
+            <Link href="/auth/login" onClick={() => setOpen(false)} className="btn-ghost flex-1 text-center text-xs py-1.5">Log in</Link>
+            <Link href="/auth/register" onClick={() => setOpen(false)} className="btn-primary flex-1 text-center text-xs py-1.5">Sign up</Link>
+          </div>
         </div>
       )}
     </div>
