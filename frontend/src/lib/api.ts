@@ -152,6 +152,8 @@ export const api = {
   materials: {
     upload: (formData: FormData) =>
       request<any>('/materials', { method: 'POST', body: formData }),
+    batchUpload: (formData: FormData) =>
+      request<{ uploaded: number; failed: number; results: any[]; errors: any[] }>('/materials/batch', { method: 'POST', body: formData }),
     update: (materialId: string, formData: FormData) =>
       request<any>(`/materials/${materialId}`, { method: 'PUT', body: formData }),
     getById: (materialId: string) => request<any>(`/materials/${materialId}`),

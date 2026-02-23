@@ -177,6 +177,167 @@ export const materialController = {
     res.status(201).json(material);
   },
 
+  // ─── Batch Upload Materials ──────────────────────────────────────
+
+  async batchUpload(req: Request, res: Response): Promise<void> {
+    const files = req.files as Express.Multer.File[];
+    if (!files || files.length === 0) {
+      throw new AppError('At least one file is required', 400);
+    }
+
+    const { subjectId, materialType } = req.body;
+
+    if (!subjectId || !materialType) {
+      throw new AppError('subjectId and materialType are required', 400);
+    }
+
+    // Validate subject & get university context
+    const subject = await prisma.subject.findUnique({
+      where: { id: subjectId },
+      include: {
+        semester: {
+          include: {
+            major: { select: { id: true, universityId: true } },
+          },
+        },
+      },
+    });
+
+    if (!subject) {
+      throw new AppError('Subject not found', 404);
+    }
+
+    const universityId = subject.semester.major.universityId;
+    const subjectMajorId = subject.semester.major.id;
+
+    // Verify user belongs to this university
+    if (req.user!.universityId !== universityId && req.user!.role !== 'ADMIN') {
+      throw new AppError('You can only upload to your own university', 403);
+    }
+
+    // Verify user belongs to this major (skip for ADMIN)
+    if (
+      req.user!.majorId &&
+      req.user!.majorId !== subjectMajorId &&
+      !['ADMIN'].includes(req.user!.role)
+    ) {
+      throw new AppError('You can only upload materials to subjects in your own major', 403);
+    }
+
+    // Storage limit check for total batch size
+    const totalBatchSize = files.reduce((sum, f) => sum + f.size, 0);
+    const university = await prisma.university.findUnique({
+      where: { id: universityId },
+      select: { storageLimitBytes: true },
+    });
+
+    if (university) {
+      const usageResult = await prisma.$queryRaw<[{ total: bigint | null }]>`
+        SELECT COALESCE(SUM(m."fileSize"), 0) AS total
+        FROM "Material" m
+        JOIN "Subject" s ON m."subjectId" = s."id"
+        JOIN "Semester" sem ON s."semesterId" = sem."id"
+        JOIN "Major" maj ON sem."majorId" = maj."id"
+        WHERE maj."universityId" = ${universityId}
+          AND m."isDeleted" = false
+      `;
+      const currentUsage = Number(usageResult[0]?.total ?? 0);
+      const limit = Number(university.storageLimitBytes);
+
+      if (currentUsage + totalBatchSize > limit) {
+        const usedMB = (currentUsage / (1024 * 1024)).toFixed(1);
+        const limitMB = (limit / (1024 * 1024)).toFixed(0);
+        const batchMB = (totalBatchSize / (1024 * 1024)).toFixed(1);
+        throw new AppError(
+          `Storage limit exceeded. Your university has used ${usedMB} MB of ${limitMB} MB. These files (${batchMB} MB total) would exceed the limit.`,
+          413
+        );
+      }
+    }
+
+    // Parse optional shared metadata
+    const parsedChapters = req.body.chapters
+      ? (typeof req.body.chapters === 'string' ? JSON.parse(req.body.chapters) : req.body.chapters)
+      : [];
+    const parsedTopicIds = req.body.topicIds
+      ? (typeof req.body.topicIds === 'string' ? JSON.parse(req.body.topicIds) : req.body.topicIds)
+      : [];
+
+    // Parse per-file titles (JSON array matching file order)
+    // Falls back to filename without extension
+    let titles: string[] = [];
+    try {
+      titles = req.body.titles ? JSON.parse(req.body.titles) : [];
+    } catch { titles = []; }
+
+    const results: any[] = [];
+    const errors: { filename: string; error: string }[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      try {
+        const { publicUrl } = await uploadToStorage(file);
+        const originalFileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
+        const title = titles[i] || originalFileName.replace(/\.[^.]+$/, '');
+
+        const material = await prisma.material.create({
+          data: {
+            title,
+            description: req.body.description || null,
+            fileUrl: publicUrl,
+            fileSize: file.size,
+            fileType: file.mimetype,
+            originalFileName,
+            subjectId,
+            uploaderId: req.user!.userId,
+            materialType: materialType as MaterialType,
+            examYear: req.body.examYear ? parseInt(req.body.examYear) : null,
+            examType: req.body.examType ? (req.body.examType as ExamType) : null,
+            difficultyLevel: req.body.difficultyLevel ? (req.body.difficultyLevel as DifficultyLevel) : null,
+            isImportant: req.body.isImportant === 'true' || req.body.isImportant === true,
+            chapters: parsedChapters,
+            versions: {
+              create: {
+                versionNumber: 1,
+                fileUrl: publicUrl,
+                fileSize: file.size,
+                fileType: file.mimetype,
+                originalFileName,
+                uploadedById: req.user!.userId,
+                changeNote: 'Initial upload',
+              },
+            },
+            topics: parsedTopicIds.length > 0
+              ? { create: parsedTopicIds.map((topicId: string) => ({ topicId })) }
+              : undefined,
+          },
+        });
+
+        await activityService.log({
+          action: 'UPLOAD',
+          userId: req.user!.userId,
+          universityId,
+          materialId: material.id,
+          metadata: { title, materialType },
+        });
+
+        results.push({ id: material.id, title, filename: originalFileName });
+      } catch (err: any) {
+        errors.push({ filename: file.originalname, error: err.message });
+      }
+    }
+
+    // Recalculate once for the batch
+    await scoringService.recalculateScore(req.user!.userId);
+
+    res.status(201).json({
+      uploaded: results.length,
+      failed: errors.length,
+      results,
+      errors,
+    });
+  },
+
   // ─── Update Material (creates new version) ──────────────────────
 
   async update(req: Request, res: Response): Promise<void> {

@@ -1,23 +1,57 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { api } from '@/lib/api';
 import { MaterialType, ExamType, DifficultyLevel, MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, DIFFICULTY_LABELS } from '@/types';
-import { Upload, X, FileText } from 'lucide-react';
+import { Upload, X, FileText, Trash2, Files, CheckSquare, Square } from 'lucide-react';
 
 interface UploadFormProps {
   subjectId: string;
   topics: { id: string; name: string }[];
   onSuccess: () => void;
   onClose: () => void;
+  /** Pre-loaded files from drag-and-drop outside the modal */
+  initialFiles?: File[];
 }
 
-export default function UploadForm({ subjectId, topics, onSuccess, onClose }: UploadFormProps) {
+interface FileEntry {
+  file: File;
+  title: string;
+  id: string;
+}
+
+let fileIdCounter = 0;
+
+function createFileEntry(file: File): FileEntry {
+  return {
+    file,
+    title: file.name.replace(/\.[^.]+$/, ''),
+    id: `file-${++fileIdCounter}`,
+  };
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export default function UploadForm({ subjectId, topics, onSuccess, onClose, initialFiles }: UploadFormProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [progress, setProgress] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
+  // Multi-file mode toggle
+  const [multiMode, setMultiMode] = useState((initialFiles?.length ?? 0) > 1);
+  const [files, setFiles] = useState<FileEntry[]>(
+    initialFiles?.map(createFileEntry) ?? []
+  );
+
+  // Drag-and-drop state
+  const [dragActive, setDragActive] = useState(false);
+
+  // Shared metadata
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -30,10 +64,60 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
     topicIds: [] as string[],
   });
 
+  // Apply shared title to all files
+  const [applySharedTitle, setApplySharedTitle] = useState(false);
+
+  const addFiles = useCallback((newFiles: FileList | File[]) => {
+    const arr = Array.from(newFiles);
+    if (!multiMode && arr.length === 1 && files.length === 0) {
+      setFiles([createFileEntry(arr[0])]);
+    } else {
+      if (arr.length > 1 || files.length > 0) setMultiMode(true);
+      setFiles(prev => [...prev, ...arr.map(createFileEntry)]);
+    }
+  }, [multiMode, files.length]);
+
+  const removeFile = (id: string) => {
+    setFiles(prev => prev.filter(f => f.id !== id));
+  };
+
+  const updateFileTitle = (id: string, title: string) => {
+    setFiles(prev => prev.map(f => f.id === id ? { ...f, title } : f));
+  };
+
+  // Drag & drop handlers
+  const handleDrag = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === 'dragenter' || e.type === 'dragover') {
+      setDragActive(true);
+    } else if (e.type === 'dragleave') {
+      setDragActive(false);
+    }
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      addFiles(e.dataTransfer.files);
+    }
+  }, [addFiles]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedFile || !form.title || !form.materialType) {
-      setError('Please fill in all required fields and select a file');
+
+    if (files.length === 0) {
+      setError('Please select at least one file');
+      return;
+    }
+    if (!form.materialType) {
+      setError('Please select a material type');
+      return;
+    }
+    if (files.length === 1 && !form.title && !files[0].title) {
+      setError('Please enter a title');
       return;
     }
 
@@ -41,33 +125,76 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
     setError('');
 
     try {
-      const formData = new FormData();
-      formData.append('file', selectedFile);
-      formData.append('title', form.title);
-      formData.append('subjectId', subjectId);
-      formData.append('materialType', form.materialType);
+      if (files.length === 1) {
+        // Single file upload
+        setProgress('Uploading file...');
+        const formData = new FormData();
+        formData.append('file', files[0].file);
+        formData.append('title', form.title || files[0].title);
+        formData.append('subjectId', subjectId);
+        formData.append('materialType', form.materialType);
 
-      if (form.description) formData.append('description', form.description);
-      if (form.examYear) formData.append('examYear', form.examYear);
-      if (form.examType) formData.append('examType', form.examType);
-      if (form.difficultyLevel) formData.append('difficultyLevel', form.difficultyLevel);
-      formData.append('isImportant', String(form.isImportant));
-      
-      if (form.chapters) {
-        formData.append('chapters', JSON.stringify(form.chapters.split(',').map(c => c.trim())));
-      }
-      if (form.topicIds.length > 0) {
-        formData.append('topicIds', JSON.stringify(form.topicIds));
+        if (form.description) formData.append('description', form.description);
+        if (form.examYear) formData.append('examYear', form.examYear);
+        if (form.examType) formData.append('examType', form.examType);
+        if (form.difficultyLevel) formData.append('difficultyLevel', form.difficultyLevel);
+        formData.append('isImportant', String(form.isImportant));
+
+        if (form.chapters) {
+          formData.append('chapters', JSON.stringify(form.chapters.split(',').map(c => c.trim())));
+        }
+        if (form.topicIds.length > 0) {
+          formData.append('topicIds', JSON.stringify(form.topicIds));
+        }
+
+        await api.materials.upload(formData);
+      } else {
+        // Multi-file batch upload
+        setProgress(`Uploading ${files.length} files...`);
+        const formData = new FormData();
+
+        for (const entry of files) {
+          formData.append('files', entry.file);
+        }
+
+        const titles = files.map(f => applySharedTitle && form.title ? form.title : f.title);
+        formData.append('titles', JSON.stringify(titles));
+        formData.append('subjectId', subjectId);
+        formData.append('materialType', form.materialType);
+
+        if (form.description) formData.append('description', form.description);
+        if (form.examYear) formData.append('examYear', form.examYear);
+        if (form.examType) formData.append('examType', form.examType);
+        if (form.difficultyLevel) formData.append('difficultyLevel', form.difficultyLevel);
+        formData.append('isImportant', String(form.isImportant));
+
+        if (form.chapters) {
+          formData.append('chapters', JSON.stringify(form.chapters.split(',').map(c => c.trim())));
+        }
+        if (form.topicIds.length > 0) {
+          formData.append('topicIds', JSON.stringify(form.topicIds));
+        }
+
+        const result = await api.materials.batchUpload(formData);
+        if (result.failed > 0) {
+          setError(`${result.uploaded} uploaded, ${result.failed} failed: ${result.errors.map(e => e.filename).join(', ')}`);
+          if (result.uploaded === 0) {
+            setLoading(false);
+            return;
+          }
+        }
       }
 
-      await api.materials.upload(formData);
       onSuccess();
     } catch (err: any) {
       setError(err.message);
     } finally {
       setLoading(false);
+      setProgress('');
     }
   };
+
+  const totalSize = files.reduce((sum, f) => sum + f.file.size, 0);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
@@ -84,45 +211,167 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
             <div className="rounded-lg bg-red-50 dark:bg-red-950/50 p-3 text-sm text-red-600 dark:text-red-400">{error}</div>
           )}
 
-          {/* File Input */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">File *</label>
+          {/* Multi-file toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              const next = !multiMode;
+              setMultiMode(next);
+              if (!next && files.length > 1) {
+                setFiles([files[0]]);
+              }
+            }}
+            className="flex items-center gap-1.5 text-sm select-none"
+          >
+            {multiMode ? (
+              <CheckSquare className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+            ) : (
+              <Square className="h-4 w-4 text-gray-400 dark:text-surface-500" />
+            )}
+            <span className={`font-medium ${multiMode ? 'text-brand-600 dark:text-brand-400' : 'text-gray-600 dark:text-surface-400'}`}>
+              Upload multiple files
+            </span>
+          </button>
+
+          {/* Drop zone + File picker */}
+          <div
+            onDragEnter={handleDrag}
+            onDragOver={handleDrag}
+            onDragLeave={handleDrag}
+            onDrop={handleDrop}
+            className={`relative rounded-xl border-2 border-dashed transition-colors ${
+              dragActive
+                ? 'border-brand-500 bg-brand-50 dark:border-brand-400 dark:bg-brand-950/30'
+                : 'border-surface-300 dark:border-surface-600 hover:border-surface-400 dark:hover:border-surface-500'
+            }`}
+          >
             <input
               ref={fileRef}
               type="file"
               className="hidden"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+              multiple={multiMode}
+              onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                  if (multiMode) {
+                    addFiles(e.target.files);
+                  } else {
+                    setFiles([createFileEntry(e.target.files[0])]);
+                  }
+                }
+                e.target.value = '';
+              }}
             />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="btn-secondary w-full justify-start gap-2"
-            >
-              {selectedFile ? (
-                <>
-                  <FileText className="h-4 w-4 text-brand-500 dark:text-brand-400" />
-                  <span className="truncate">{selectedFile.name}</span>
-                </>
-              ) : (
-                <>
-                  <Upload className="h-4 w-4" />
-                  Choose file
-                </>
-              )}
-            </button>
+
+            {files.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="w-full py-8 flex flex-col items-center gap-2 text-gray-500 dark:text-surface-400"
+              >
+                <div className="h-12 w-12 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center">
+                  <Upload className="h-6 w-6 text-gray-400 dark:text-surface-500" />
+                </div>
+                <div className="text-sm font-medium">
+                  {multiMode ? 'Drop files here or click to browse' : 'Drop a file here or click to browse'}
+                </div>
+                <div className="text-xs text-gray-400 dark:text-surface-500">
+                  PDF, Word, PowerPoint, Excel, Images, ZIP &bull; Max 50 MB each
+                </div>
+              </button>
+            ) : (
+              <div className="p-3 space-y-2">
+                {files.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="flex items-center gap-2 rounded-lg bg-surface-50 dark:bg-surface-800 p-2.5 group"
+                  >
+                    <FileText className="h-4 w-4 text-brand-500 dark:text-brand-400 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      {multiMode ? (
+                        <input
+                          type="text"
+                          value={entry.title}
+                          onChange={(e) => updateFileTitle(entry.id, e.target.value)}
+                          className="w-full text-sm bg-transparent border-none outline-none text-gray-900 dark:text-surface-100 placeholder-gray-400"
+                          placeholder="Title for this file..."
+                        />
+                      ) : (
+                        <p className="text-sm text-gray-900 dark:text-surface-100 truncate">{entry.file.name}</p>
+                      )}
+                      <p className="text-xs text-gray-400 dark:text-surface-500">
+                        {entry.file.name} &bull; {formatFileSize(entry.file.size)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeFile(entry.id)}
+                      className="p-1 rounded-md opacity-0 group-hover:opacity-100 hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500 transition-opacity"
+                      title="Remove file"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+
+                <div className="flex items-center justify-between pt-1">
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 flex items-center gap-1"
+                  >
+                    <Files className="h-3.5 w-3.5" />
+                    {multiMode ? 'Add more files' : 'Change file'}
+                  </button>
+                  <span className="text-xs text-gray-400 dark:text-surface-500">
+                    {files.length} file{files.length !== 1 ? 's' : ''} &bull; {formatFileSize(totalSize)}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Title */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">Title *</label>
-            <input
-              type="text"
-              className="input-field"
-              placeholder="e.g., Data Structures Final Exam 2024"
-              value={form.title}
-              onChange={(e) => setForm(f => ({ ...f, title: e.target.value }))}
-            />
-          </div>
+          {files.length <= 1 ? (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-surface-300 mb-1.5">Title *</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g., Data Structures Final Exam 2024"
+                value={form.title}
+                onChange={(e) => setForm(f => ({ ...f, title: e.target.value }))}
+              />
+            </div>
+          ) : (
+            <div>
+              <div className="flex items-center gap-2 mb-1.5">
+                <label className="block text-sm font-medium text-gray-700 dark:text-surface-300">
+                  Shared Title
+                </label>
+                <label className="flex items-center gap-1 cursor-pointer text-xs text-gray-500 dark:text-surface-400">
+                  <input
+                    type="checkbox"
+                    className="rounded border-surface-300 dark:border-surface-600 text-brand-600 focus:ring-brand-500 h-3 w-3"
+                    checked={applySharedTitle}
+                    onChange={(e) => setApplySharedTitle(e.target.checked)}
+                  />
+                  Apply to all files
+                </label>
+              </div>
+              <input
+                type="text"
+                className="input-field"
+                placeholder={applySharedTitle ? 'This title will be used for all files' : 'Optional — individual titles set above'}
+                value={form.title}
+                onChange={(e) => setForm(f => ({ ...f, title: e.target.value }))}
+              />
+              {!applySharedTitle && (
+                <p className="text-xs text-gray-400 dark:text-surface-500 mt-1">
+                  Each file uses its own title (editable in the file list above).
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Description */}
           <div>
@@ -251,7 +500,16 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose }: Up
             disabled={loading}
             className="btn-primary w-full"
           >
-            {loading ? 'Uploading...' : 'Upload Material'}
+            {loading ? (
+              <span className="flex items-center gap-2 justify-center">
+                <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                {progress || 'Uploading...'}
+              </span>
+            ) : files.length > 1 ? (
+              `Upload ${files.length} Files`
+            ) : (
+              'Upload Material'
+            )}
           </button>
         </form>
       </div>

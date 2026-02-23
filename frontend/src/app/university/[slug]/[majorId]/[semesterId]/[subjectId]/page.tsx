@@ -32,6 +32,8 @@ export default function SubjectPage() {
   const [showUpload, setShowUpload] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'questions' | 'requests'>('all');
   const [downloading, setDownloading] = useState(false);
+  const [droppedFiles, setDroppedFiles] = useState<File[]>([]);
+  const [pageDragActive, setPageDragActive] = useState(false);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -53,6 +55,28 @@ export default function SubjectPage() {
   const [requestStatusFilter, setRequestStatusFilter] = useState<'OPEN' | 'FULFILLED' | 'CLOSED'>('OPEN');
 
   const basePath = `/university/${slug}/${majorId}/${semesterId}/${subjectId}`;
+
+  // Page-level drag-and-drop handlers
+  const handlePageDrag = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === 'dragenter' || e.type === 'dragover') {
+      setPageDragActive(true);
+    } else if (e.type === 'dragleave') {
+      // Only deactivate if leaving the container (not entering a child)
+      if (e.currentTarget === e.target) setPageDragActive(false);
+    }
+  }, []);
+
+  const handlePageDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setPageDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      setDroppedFiles(Array.from(e.dataTransfer.files));
+      setShowUpload(true);
+    }
+  }, []);
 
   const fetchMaterials = useCallback(async () => {
     const queryParams: Record<string, string> = {
@@ -197,7 +221,23 @@ export default function SubjectPage() {
   const userCanUpload = uni ? canContributeToUniversity(user, uni.id) : false;
 
   return (
-    <div className="space-y-6">
+    <div
+      className="space-y-6 relative"
+      onDragEnter={userCanUpload ? handlePageDrag : undefined}
+      onDragOver={userCanUpload ? handlePageDrag : undefined}
+      onDragLeave={userCanUpload ? handlePageDrag : undefined}
+      onDrop={userCanUpload ? handlePageDrop : undefined}
+    >
+      {/* Full-page drop overlay */}
+      {pageDragActive && userCanUpload && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-brand-500/10 backdrop-blur-sm border-4 border-dashed border-brand-500 rounded-xl pointer-events-none">
+          <div className="bg-white dark:bg-surface-900 rounded-2xl px-8 py-6 shadow-xl text-center">
+            <Upload className="h-10 w-10 text-brand-500 mx-auto mb-2" />
+            <p className="text-lg font-semibold text-gray-900 dark:text-surface-50">Drop files to upload</p>
+            <p className="text-sm text-gray-500 dark:text-surface-400">Files will be uploaded to {subject?.name || 'this subject'}</p>
+          </div>
+        </div>
+      )}
       <Breadcrumb items={[
         { label: uni?.name || '', href: `/university/${slug}` },
         { label: subject.semester?.major?.name || '', href: `/university/${slug}/${majorId}` },
@@ -404,8 +444,9 @@ export default function SubjectPage() {
         <UploadForm
           subjectId={subjectId}
           topics={subject.topics || []}
-          onSuccess={() => { setShowUpload(false); fetchMaterials(); }}
-          onClose={() => setShowUpload(false)}
+          onSuccess={() => { setShowUpload(false); setDroppedFiles([]); fetchMaterials(); }}
+          onClose={() => { setShowUpload(false); setDroppedFiles([]); }}
+          initialFiles={droppedFiles.length > 0 ? droppedFiles : undefined}
         />
       )}
 

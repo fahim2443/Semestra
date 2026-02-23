@@ -15,6 +15,15 @@ router.post(
   wrap(materialController.upload)
 );
 
+// Batch upload multiple materials
+router.post(
+  '/batch',
+  authenticate,
+  requireVerified,
+  upload.array('files', 20),  // max 20 files at once
+  wrap(materialController.batchUpload)
+);
+
 // Update material (with optional new file version)
 router.put(
   '/:materialId',
