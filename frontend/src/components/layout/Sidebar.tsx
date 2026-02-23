@@ -223,15 +223,6 @@ export default function Sidebar() {
         )}
       </nav>
 
-      {/* Footer */}
-      {!user && isExpanded && (
-        <div className="flex-shrink-0 border-t border-surface-200 dark:border-surface-800 p-2">
-          <div className="flex gap-1.5 px-1">
-            <Link href="/auth/login" onClick={() => setOpen(false)} className="btn-ghost flex-1 text-center text-xs py-1.5">Log in</Link>
-            <Link href="/auth/register" onClick={() => setOpen(false)} className="btn-primary flex-1 text-center text-xs py-1.5">Sign up</Link>
-          </div>
-        </div>
-      )}
     </div>
   );
 
