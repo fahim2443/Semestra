@@ -2,16 +2,7 @@ import { createSupabaseClient } from './supabase';
 
 const API_BASE = '/api';
 
-async function request<T>(url: string, options: RequestInit = {}, accessToken?: string): Promise<T> {
-  let token = accessToken;
-
-  // If no token provided, get it from Supabase session
-  if (!token && typeof window !== 'undefined') {
-    const supabase = createSupabaseClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    token = session?.access_token || undefined;
-  }
-
+async function doFetch(url: string, options: RequestInit, token?: string): Promise<Response> {
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
@@ -25,15 +16,40 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(`${API_BASE}${url}`, {
-    ...options,
-    headers,
-  });
+  return fetch(`${API_BASE}${url}`, { ...options, headers });
+}
+
+async function request<T>(url: string, options: RequestInit = {}, accessToken?: string): Promise<T> {
+  let token = accessToken;
+
+  // If no token provided, get it from Supabase session
+  if (!token && typeof window !== 'undefined') {
+    const supabase = createSupabaseClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    token = session?.access_token || undefined;
+  }
+
+  let res = await doFetch(url, options, token);
+
+  // On 401, try refreshing the Supabase token and retry once
+  if (res.status === 401 && typeof window !== 'undefined' && !accessToken) {
+    try {
+      const supabase = createSupabaseClient();
+      const { data: { session: refreshed } } = await supabase.auth.refreshSession();
+      if (refreshed?.access_token) {
+        token = refreshed.access_token;
+        res = await doFetch(url, options, token);
+      }
+    } catch {
+      // Refresh failed — surface original 401
+    }
+  }
 
   if (!res.ok) {
     const error = await res.json().catch(() => ({ error: 'Request failed' }));
     const err: any = new Error(error.message || error.error || `HTTP ${res.status}`);
     err.code = error.error || null;
+    err.status = res.status;
     throw err;
   }
 

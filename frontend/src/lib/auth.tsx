@@ -34,7 +34,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const profile = await api.auth.getProfile(accessToken);
       setUser(profile);
-    } catch {
+    } catch (err: any) {
+      // If 401, the token might be expired – try refreshing the session once
+      if (err?.message?.includes('401') || err?.message?.includes('expired')) {
+        try {
+          const { data: { session: refreshed } } = await supabase.auth.refreshSession();
+          if (refreshed?.access_token && refreshed.access_token !== accessToken) {
+            const profile = await api.auth.getProfile(refreshed.access_token);
+            setSession(refreshed);
+            setUser(profile);
+            return;
+          }
+        } catch {
+          // Refresh also failed — genuinely logged out
+        }
+      }
       setUser(null);
     }
   };

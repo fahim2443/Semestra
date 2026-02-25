@@ -7,11 +7,23 @@ import { config } from './config';
 import { errorHandler, notFound } from './middleware/errorHandler';
 import { ensureBucket, getS3Client } from './services/storageService';
 import { GetObjectCommand } from '@aws-sdk/client-s3';
+import prisma from './config/database';
 
 // Fix BigInt JSON serialization globally
 (BigInt.prototype as any).toJSON = function () {
   return Number(this);
 };
+
+// ─── Process-level error handlers (prevent crash loops) ────────────
+process.on('uncaughtException', (err) => {
+  console.error('⚠️  Uncaught Exception:', err);
+  // Don't exit – keep serving. The error handler middleware will catch route errors.
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('⚠️  Unhandled Rejection:', reason);
+  // Don't exit – keep serving.
+});
 
 // Routes
 import authRoutes from './routes/auth';
@@ -103,8 +115,17 @@ app.get('/api/files/:key', async (req, res) => {
 
 // ─── API Routes ────────────────────────────────────────────────────
 
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+app.get('/api/health', async (_req, res) => {
+  let dbOk = false;
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    dbOk = true;
+  } catch {
+    // DB unreachable – reconnect for next request
+    try { await prisma.$disconnect(); } catch {}
+    try { await prisma.$connect(); } catch {}
+  }
+  res.json({ status: dbOk ? 'ok' : 'degraded', db: dbOk, timestamp: new Date().toISOString() });
 });
 
 app.use('/api/auth', authRoutes);
@@ -131,6 +152,14 @@ app.use(errorHandler);
 // ─── Initialize & Start ────────────────────────────────────────────
 
 async function start() {
+  // Warm up the Prisma connection pool early
+  try {
+    await prisma.$connect();
+    console.log('  ✅ Database connected');
+  } catch (err) {
+    console.error('Warning: Initial DB connection failed (will retry on first query):', err);
+  }
+
   // Auto-create R2 bucket if it doesn't exist
   try {
     await ensureBucket();
@@ -138,10 +167,23 @@ async function start() {
     console.error('Warning: Could not ensure R2 bucket:', err);
   }
 
-  app.listen(config.port, () => {
+  const server = app.listen(config.port, () => {
     console.log(`\n  🎓 Semestra API running on http://localhost:${config.port}`);
     console.log(`  📚 Health check: http://localhost:${config.port}/api/health\n`);
   });
+
+  // Graceful shutdown
+  const shutdown = async (signal: string) => {
+    console.log(`\n${signal} received – shutting down gracefully…`);
+    server.close(() => {
+      prisma.$disconnect().then(() => process.exit(0));
+    });
+    // Force exit after 10s
+    setTimeout(() => process.exit(1), 10_000);
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 start();
