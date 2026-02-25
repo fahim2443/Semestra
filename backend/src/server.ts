@@ -64,23 +64,15 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Rate limiting
+// Rate limiting — generous for normal usage, Supabase handles actual auth throttling
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 200,
+  max: 300,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many requests, please try again later.' },
 });
 app.use('/api/', limiter);
-
-// Stricter rate limit for auth endpoints
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 30,
-  message: { error: 'Too many authentication attempts.' },
-});
-app.use('/api/auth', authLimiter);
 
 // Legacy static serving for any old locally-uploaded files
 app.use('/uploads', express.static(path.resolve(config.upload.dir)));

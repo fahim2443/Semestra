@@ -31,12 +31,12 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
 
   let res = await doFetch(url, options, token);
 
-  // On 401, try refreshing the Supabase token and retry once
+  // On 401 (not 429 or other errors), try refreshing the Supabase token and retry once
   if (res.status === 401 && typeof window !== 'undefined' && !accessToken) {
     try {
       const supabase = createSupabaseClient();
       const { data: { session: refreshed } } = await supabase.auth.refreshSession();
-      if (refreshed?.access_token) {
+      if (refreshed?.access_token && refreshed.access_token !== token) {
         token = refreshed.access_token;
         res = await doFetch(url, options, token);
       }

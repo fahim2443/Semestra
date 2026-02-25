@@ -35,8 +35,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const profile = await api.auth.getProfile(accessToken);
       setUser(profile);
     } catch (err: any) {
-      // If 401, the token might be expired – try refreshing the session once
-      if (err?.message?.includes('401') || err?.message?.includes('expired')) {
+      // If 401 (not 429/rate-limited), the token might be expired – try refreshing once
+      if (err?.status === 401 || err?.message?.includes('expired')) {
         try {
           const { data: { session: refreshed } } = await supabase.auth.refreshSession();
           if (refreshed?.access_token && refreshed.access_token !== accessToken) {
@@ -48,6 +48,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch {
           // Refresh also failed — genuinely logged out
         }
+      }
+      // Don't clear user on transient errors (429, 500, 503) — keep existing session
+      if (err?.status === 429 || err?.status === 500 || err?.status === 503) {
+        console.warn('Profile load transient error, keeping existing session:', err?.status);
+        return;
       }
       setUser(null);
     }
