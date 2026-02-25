@@ -46,7 +46,7 @@ export interface User {
   id: string;
   email: string;
   displayName: string;
-  role: 'STUDENT' | 'CLASS_REP' | 'ADMIN';
+  role: 'STUDENT' | 'CLASS_REP' | 'UNI_ADMIN' | 'ADMIN';
   isVerified: boolean;
   contributionScore: number;
   avatarUrl?: string;
@@ -285,7 +285,7 @@ export const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
 
 // ─── Notifications ────────────────────────────────────────────────────────────
 
-export type NotificationType = 'UPVOTE' | 'COMMENT' | 'REPLY' | 'REQUEST_FULFILLED' | 'ROLE_UPDATED';
+export type NotificationType = 'UPVOTE' | 'COMMENT' | 'REPLY' | 'REQUEST_FULFILLED' | 'ROLE_UPDATED' | 'ADMIN_REQUEST';
 
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   UPVOTE: 'Upvote',
@@ -293,6 +293,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   REPLY: 'Reply',
   REQUEST_FULFILLED: 'Request Fulfilled',
   ROLE_UPDATED: 'Role Updated',
+  ADMIN_REQUEST: 'Admin Request',
 };
 
 export interface AppNotification {
@@ -307,4 +308,38 @@ export interface AppNotification {
   materialId: string | null;
   createdAt: string;
   actor?: { id: string; displayName: string; avatarUrl: string | null } | null;
+}
+
+// ─── Admin Requests ───────────────────────────────────────────────────────────
+
+export type AdminRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface AdminRequest {
+  id: string;
+  userId: string;
+  universityId: string;
+  majorId: string;
+  status: AdminRequestStatus;
+  message: string | null;
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user?: {
+    id: string;
+    email: string;
+    displayName: string;
+    avatarUrl: string | null;
+    role: string;
+    isVerified: boolean;
+  };
+  university?: { id: string; name: string; slug: string };
+  major?: { id: string; name: string; code: string };
+}
+
+export interface PredefinedUniversity {
+  id: string;
+  name: string;
+  emailDomain: string;
+  country?: string;
 }

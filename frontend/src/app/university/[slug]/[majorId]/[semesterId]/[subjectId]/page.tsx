@@ -11,7 +11,7 @@ import {
   Upload, FileQuestion, SortAsc, Filter, Search, Download, MessageSquarePlus, X, CheckCircle, Clock,
 } from 'lucide-react';
 import { MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, MaterialType, ExamType, MaterialRequest } from '@/types';
-import { canContributeToUniversity } from '@/lib/permissions';
+import { canContributeToUniversity, canUploadToMajor } from '@/lib/permissions';
 import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
 import CatLoader from '@/components/ui/CatLoader';
 
@@ -218,7 +218,10 @@ export default function SubjectPage() {
   if (!subject) return <div className="text-center py-20 text-gray-500 dark:text-surface-400">Subject not found</div>;
 
   const uni = subject.semester?.major?.university;
-  const userCanUpload = uni ? canContributeToUniversity(user, uni.id) : false;
+  const subjectMajorId = subject.semester?.major?.id;
+  const userCanUpload = uni && subjectMajorId ? canUploadToMajor(user, uni.id, subjectMajorId) : false;
+  const userCanView = uni ? canContributeToUniversity(user, uni.id) : false;
+  const isOtherMajor = userCanView && !userCanUpload && user?.major;
 
   return (
     <div
@@ -273,6 +276,24 @@ export default function SubjectPage() {
           )}
         </div>
       </div>
+
+      {/* Cross-major viewing info */}
+      {isOtherMajor && (
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 dark:bg-blue-950/40 dark:border-blue-800 flex items-center gap-2">
+          <span className="text-sm text-blue-700 dark:text-blue-300">
+            You&apos;re viewing materials from <strong>{subject.semester?.major?.name}</strong>. You can view and download, but only <strong>{user?.major?.name}</strong> majors can upload here.
+          </span>
+        </div>
+      )}
+
+      {/* No major selected info */}
+      {userCanView && !userCanUpload && !user?.major && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 dark:bg-amber-950/40 dark:border-amber-800 flex items-center gap-2">
+          <span className="text-sm text-amber-700 dark:text-amber-300">
+            Select your major to upload materials. You can view and download from any major.
+          </span>
+        </div>
+      )}
 
       {/* Topics */}
       {subject.topics?.length > 0 && (

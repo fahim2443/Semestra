@@ -5,6 +5,8 @@ import { authenticate, requireRole, optionalAuth, requireUniversityAccess } from
 const router = Router();
 const wrap = (fn: Function) => (req: any, res: any, next: any) => fn(req, res, next).catch(next);
 
+router.get('/predefined', wrap(universityController.listPredefined));
+router.get('/group-stats', wrap(universityController.groupStats));
 router.get('/', wrap(universityController.list));
 router.get('/:slug', optionalAuth, requireUniversityAccess, wrap(universityController.getBySlug));
 router.post('/', authenticate, requireRole('ADMIN'), wrap(universityController.create));

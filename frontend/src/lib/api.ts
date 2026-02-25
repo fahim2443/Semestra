@@ -59,6 +59,8 @@ export const api = {
   universities: {
     list: () => request<any[]>('/universities'),
     getBySlug: (slug: string) => request<any>(`/universities/${slug}`),
+    listPredefined: () => request<any[]>('/universities/predefined'),
+    groupStats: () => request<{ currentCount: number; maxCount: number; slotsRemaining: number; isFull: boolean }>('/universities/group-stats'),
     createGroup: (data: { universityName: string; emailDomain: string; viewAccess?: 'PUBLIC' | 'UNIVERSITY_ONLY' }) =>
       request<{ message: string; university: { id: string; name: string; slug: string } }>(
         '/universities/create-group',
@@ -89,6 +91,20 @@ export const api = {
     getSubject: (subjectId: string) => request<any>(`/structure/subject/${subjectId}`),
     getTopics: (subjectId: string) => request<any[]>(`/structure/topics/${subjectId}`),
     getHierarchy: (universityId: string) => request<any[]>(`/structure/hierarchy/${universityId}`),
+    checkStructure: (universityId: string) =>
+      request<{ hasStructure: boolean; majorCount: number; message?: string }>(`/structure/check-structure/${universityId}`),
+    createFullStructure: (data: {
+      universityId: string;
+      majorName: string;
+      majorCode: string;
+      semesterNumber: number;
+      semesterName?: string;
+      subjectName: string;
+      subjectCode: string;
+    }) => request<any>('/structure/create-full', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
     createMajor: (data: { universityId: string; name: string; code: string }) =>
       request<any>('/structure/majors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
     createSemester: (data: { majorId: string; name: string; number: number }) =>
@@ -355,5 +371,29 @@ export const api = {
 
     remove: (id: string) =>
       request<{ success: boolean }>(`/notifications/${id}`, { method: 'DELETE' }),
+  },
+
+  adminRequests: {
+    create: (data: { majorId: string; message?: string }) =>
+      request<{ message: string; request: any }>('/admin-requests', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
+    getMyRequests: () => request<any[]>('/admin-requests/my'),
+
+    list: (params?: { status?: string; page?: number; limit?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.status) q.set('status', params.status);
+      if (params?.page) q.set('page', String(params.page));
+      if (params?.limit) q.set('limit', String(params.limit));
+      return request<any>(`/admin-requests?${q.toString()}`);
+    },
+
+    review: (requestId: string, data: { action: 'approve' | 'reject'; reviewNote?: string }) =>
+      request<{ message: string }>(`/admin-requests/${requestId}/review`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
   },
 };

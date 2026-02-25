@@ -3,7 +3,7 @@ import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { notificationService } from '../services/notificationService';
 
-const VALID_ROLES = ['STUDENT', 'CLASS_REP', 'ADMIN'];
+const VALID_ROLES = ['STUDENT', 'CLASS_REP', 'UNI_ADMIN', 'ADMIN'];
 
 export const adminController = {
   /**
@@ -18,11 +18,17 @@ export const adminController = {
 
     const where: any = {};
 
-    // Optional filter by university
-    if (universityId === 'none') {
-      where.universityId = null;
-    } else if (universityId) {
-      where.universityId = universityId;
+    // UNI_ADMIN can only see users within their own major & university
+    if (req.user!.role === 'UNI_ADMIN') {
+      where.universityId = req.user!.universityId;
+      where.majorId = req.user!.majorId;
+    } else {
+      // ADMIN: Optional filter by university
+      if (universityId === 'none') {
+        where.universityId = null;
+      } else if (universityId) {
+        where.universityId = universityId;
+      }
     }
 
     if (search) {

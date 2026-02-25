@@ -4,15 +4,16 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { Shield, Search, ChevronLeft, ChevronRight, Check, X, UserCog, Building2, ShieldCheck, ShieldX, Flag, ExternalLink, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
-import { Report, REPORT_REASON_LABELS, ReportReason, ReportStatus } from '@/types';
+import { Shield, Search, ChevronLeft, ChevronRight, Check, X, UserCog, Building2, ShieldCheck, ShieldX, Flag, ExternalLink, CheckCircle2, XCircle, AlertTriangle, Inbox, Clock, ThumbsUp, ThumbsDown, MessageSquare } from 'lucide-react';
+import { Report, REPORT_REASON_LABELS, ReportReason, ReportStatus, AdminRequest } from '@/types';
 import CatLoader from '@/components/ui/CatLoader';
 
-const ROLES = ['STUDENT', 'CLASS_REP', 'ADMIN'] as const;
+const ROLES = ['STUDENT', 'CLASS_REP', 'UNI_ADMIN', 'ADMIN'] as const;
 
 const ROLE_COLORS: Record<string, string> = {
   STUDENT: 'bg-gray-100 text-gray-700 dark:bg-surface-800 dark:text-surface-300',
   CLASS_REP: 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300',
+  UNI_ADMIN: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300',
   ADMIN: 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300',
 };
 
@@ -44,8 +45,9 @@ export default function AdminPage() {
   const [universities, setUniversities] = useState<{ id: string; name: string; slug: string }[]>([]);
   const [selectedUniversity, setSelectedUniversity] = useState<string>('');
 
-  const isAdmin = user?.role === 'ADMIN';
-  const [activeAdminTab, setActiveAdminTab] = useState<'users' | 'reports'>('users');
+  const isSuperAdmin = user?.role === 'ADMIN';
+  const isAdmin = isSuperAdmin || user?.role === 'UNI_ADMIN';
+  const [activeAdminTab, setActiveAdminTab] = useState<'users' | 'reports' | 'requests'>('users');
 
   // Reports state
   const [reports, setReports] = useState<Report[]>([]);
@@ -59,6 +61,18 @@ export default function AdminPage() {
   const [reviewNote, setReviewNote] = useState('');
   const [reviewDeleteFile, setReviewDeleteFile] = useState(false);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
+
+  // Admin requests state
+  const [adminRequests, setAdminRequests] = useState<AdminRequest[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestCounts, setRequestCounts] = useState<Record<string, number>>({ PENDING: 0, APPROVED: 0, REJECTED: 0 });
+  const [requestStatusFilter, setRequestStatusFilter] = useState<'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
+  const [requestPage, setRequestPage] = useState(1);
+  const [requestTotalPages, setRequestTotalPages] = useState(1);
+  const [reviewingRequestId, setReviewingRequestId] = useState<string | null>(null);
+  const [requestReviewAction, setRequestReviewAction] = useState<'approve' | 'reject'>('approve');
+  const [requestReviewNote, setRequestReviewNote] = useState('');
+  const [requestReviewSubmitting, setRequestReviewSubmitting] = useState(false);
 
   const fetchUsers = useCallback(async () => {
     if (!session) return;
@@ -95,6 +109,21 @@ export default function AdminPage() {
     }
   }, [session, reportStatusFilter, reportPage]);
 
+  const fetchAdminRequests = useCallback(async () => {
+    if (!session) return;
+    setRequestsLoading(true);
+    try {
+      const data = await api.adminRequests.list({ status: requestStatusFilter, page: requestPage, limit: 15 });
+      setAdminRequests(data.requests);
+      setRequestTotalPages(data.totalPages);
+      setRequestCounts(data.counts);
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setRequestsLoading(false);
+    }
+  }, [session, requestStatusFilter, requestPage]);
+
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
@@ -105,7 +134,13 @@ export default function AdminPage() {
     if (isAdmin && session) {
       api.universities.list().then(setUniversities).catch(() => {});
     }
-  }, [isAdmin, session]);
+    if (isSuperAdmin && session) {
+      // Preload request counts for badge
+      api.adminRequests.list({ status: 'PENDING', page: 1, limit: 1 }).then(data => {
+        setRequestCounts(data.counts);
+      }).catch(() => {});
+    }
+  }, [isAdmin, isSuperAdmin, session]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -120,6 +155,13 @@ export default function AdminPage() {
   }, [isAdmin, activeAdminTab, fetchReports]);
 
   useEffect(() => { setReportPage(1); }, [reportStatusFilter]);
+  useEffect(() => { setRequestPage(1); }, [requestStatusFilter]);
+
+  useEffect(() => {
+    if (isSuperAdmin && activeAdminTab === 'requests') {
+      fetchAdminRequests();
+    }
+  }, [isSuperAdmin, activeAdminTab, fetchAdminRequests]);
 
   // Debounce search
   useEffect(() => {
@@ -176,6 +218,26 @@ export default function AdminPage() {
     }
   };
 
+  const handleReviewAdminRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewingRequestId || requestReviewSubmitting) return;
+    setRequestReviewSubmitting(true);
+    try {
+      const res = await api.adminRequests.review(reviewingRequestId, {
+        action: requestReviewAction,
+        reviewNote: requestReviewNote || undefined,
+      });
+      setMessage({ type: 'success', text: res.message });
+      setReviewingRequestId(null);
+      setRequestReviewNote('');
+      fetchAdminRequests();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setRequestReviewSubmitting(false);
+    }
+  };
+
   if (authLoading || !isAdmin) {
     return <CatLoader message="Loading admin panel..." />;
   }
@@ -202,18 +264,34 @@ export default function AdminPage() {
           >
             Users ({total})
           </button>
-          <button
-            onClick={() => setActiveAdminTab('reports')}
-            className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${activeAdminTab === 'reports' ? 'border-red-500 text-red-600 dark:border-red-400 dark:text-red-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
-          >
-            <Flag className="h-3.5 w-3.5" />
-            Reports
-            {reportCounts.PENDING > 0 && (
-              <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-red-500 text-white">
-                {reportCounts.PENDING}
-              </span>
-            )}
-          </button>
+          {isSuperAdmin && (
+            <button
+              onClick={() => setActiveAdminTab('requests')}
+              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${activeAdminTab === 'requests' ? 'border-emerald-500 text-emerald-600 dark:border-emerald-400 dark:text-emerald-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
+            >
+              <Inbox className="h-3.5 w-3.5" />
+              Requests
+              {requestCounts.PENDING > 0 && (
+                <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-emerald-500 text-white">
+                  {requestCounts.PENDING}
+                </span>
+              )}
+            </button>
+          )}
+          {isSuperAdmin && (
+            <button
+              onClick={() => setActiveAdminTab('reports')}
+              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${activeAdminTab === 'reports' ? 'border-red-500 text-red-600 dark:border-red-400 dark:text-red-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
+            >
+              <Flag className="h-3.5 w-3.5" />
+              Reports
+              {reportCounts.PENDING > 0 && (
+                <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-red-500 text-white">
+                  {reportCounts.PENDING}
+                </span>
+              )}
+            </button>
+          )}
         </div>
 
         {/* Message */}
@@ -347,7 +425,7 @@ export default function AdminPage() {
                         {u.contributionScore}
                       </td>
                       <td className="px-4 py-3">
-                        {u.id !== user?.id && (
+                        {u.id !== user?.id && isSuperAdmin && (
                           <div className="flex items-center gap-2">
                             <button
                               onClick={() => handleToggleVerified(u.id)}
@@ -566,6 +644,159 @@ export default function AdminPage() {
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                   <button onClick={() => setReportPage(p => Math.min(reportTotalPages, p + 1))} disabled={reportPage === reportTotalPages} className="px-3 py-1.5 text-sm rounded border dark:border-surface-700 hover:bg-white dark:hover:bg-surface-900 disabled:opacity-50">
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── Admin Requests ──────────────────────────────────── */}
+        {activeAdminTab === 'requests' && isSuperAdmin && (
+          <div>
+            {/* Status filter */}
+            <div className="flex gap-2 mb-5">
+              {(['PENDING', 'APPROVED', 'REJECTED'] as const).map(s => (
+                <button
+                  key={s}
+                  onClick={() => setRequestStatusFilter(s)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    requestStatusFilter === s
+                      ? s === 'PENDING' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                        : s === 'APPROVED' ? 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300'
+                        : 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300'
+                      : 'bg-surface-100 text-gray-500 hover:bg-surface-200 dark:bg-surface-800 dark:text-surface-400 dark:hover:bg-surface-700'
+                  }`}
+                >
+                  {s === 'PENDING' && <Clock className="h-3.5 w-3.5" />}
+                  {s === 'APPROVED' && <ThumbsUp className="h-3.5 w-3.5" />}
+                  {s === 'REJECTED' && <ThumbsDown className="h-3.5 w-3.5" />}
+                  {s.charAt(0) + s.slice(1).toLowerCase()} ({requestCounts[s] ?? 0})
+                </button>
+              ))}
+            </div>
+
+            {requestsLoading ? (
+              <div className="flex justify-center py-16">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500" />
+              </div>
+            ) : adminRequests.length === 0 ? (
+              <div className="text-center py-16 text-gray-400 dark:text-surface-500">
+                <Inbox className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                <p className="text-sm">No {requestStatusFilter.toLowerCase()} admin requests</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {adminRequests.map((req) => (
+                  <div key={req.id} className="bg-white dark:bg-surface-900 rounded-xl border border-gray-200 dark:border-surface-700 p-5">
+                    {/* Applicant info */}
+                    <div className="flex items-start gap-3 mb-3">
+                      <div className="h-10 w-10 rounded-full bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center text-emerald-700 dark:text-emerald-300 font-semibold text-sm">
+                        {req.user?.displayName?.[0]?.toUpperCase() || '?'}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-gray-900 dark:text-surface-50 text-sm">{req.user?.displayName}</span>
+                          <span className="text-xs text-gray-400 dark:text-surface-500">{req.user?.email}</span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-1 text-xs text-gray-500 dark:text-surface-400">
+                          <Building2 className="h-3 w-3" />
+                          <span>{req.university?.name}</span>
+                          <span className="text-gray-300 dark:text-surface-600">|</span>
+                          <span className="font-medium text-emerald-600 dark:text-emerald-400">{req.major?.name}</span>
+                        </div>
+                      </div>
+                      <span className="text-xs text-gray-400 dark:text-surface-500">
+                        {new Date(req.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+
+                    {/* Message */}
+                    {req.message && (
+                      <div className="flex items-start gap-2 mb-3 bg-surface-50 dark:bg-surface-800 rounded-lg px-3 py-2">
+                        <MessageSquare className="h-3.5 w-3.5 mt-0.5 text-gray-400 dark:text-surface-500 flex-shrink-0" />
+                        <p className="text-sm text-gray-600 dark:text-surface-300 italic">{req.message}</p>
+                      </div>
+                    )}
+
+                    {/* Status badge for non-pending */}
+                    {req.status !== 'PENDING' && (
+                      <div className="flex items-center gap-2 text-xs mb-3">
+                        <span className={`font-medium ${req.status === 'APPROVED' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                          {req.status === 'APPROVED' ? '✓ Approved' : '✗ Rejected'}
+                        </span>
+                        {req.reviewNote && (
+                          <span className="text-gray-500 dark:text-surface-400">— {req.reviewNote}</span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Actions (only for pending) */}
+                    {req.status === 'PENDING' && reviewingRequestId !== req.id && (
+                      <div className="flex gap-2 mt-1">
+                        <button
+                          onClick={() => { setReviewingRequestId(req.id); setRequestReviewAction('approve'); setRequestReviewNote(''); }}
+                          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 dark:bg-green-950/40 dark:hover:bg-green-900/60 dark:text-green-400 border border-green-200 dark:border-green-800 transition-colors"
+                        >
+                          <ThumbsUp className="h-3.5 w-3.5" /> Approve
+                        </button>
+                        <button
+                          onClick={() => { setReviewingRequestId(req.id); setRequestReviewAction('reject'); setRequestReviewNote(''); }}
+                          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-950/40 dark:hover:bg-red-900/60 dark:text-red-400 border border-red-200 dark:border-red-800 transition-colors"
+                        >
+                          <ThumbsDown className="h-3.5 w-3.5" /> Reject
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Inline review form */}
+                    {reviewingRequestId === req.id && (
+                      <form onSubmit={handleReviewAdminRequest} className="mt-3 p-3 bg-surface-50 dark:bg-surface-800 rounded-lg border border-surface-200 dark:border-surface-700 space-y-3">
+                        <p className="text-sm font-medium text-gray-700 dark:text-surface-300">
+                          {requestReviewAction === 'approve' ? '✓ Approving admin request' : '✗ Rejecting admin request'}
+                        </p>
+                        {requestReviewAction === 'approve' && (
+                          <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                            This will promote <span className="font-semibold">{req.user?.displayName}</span> to UNI ADMIN for <span className="font-semibold">{req.major?.name}</span>
+                          </p>
+                        )}
+                        <textarea
+                          value={requestReviewNote}
+                          onChange={e => setRequestReviewNote(e.target.value)}
+                          placeholder="Optional note for the applicant..."
+                          rows={2}
+                          maxLength={500}
+                          className="w-full px-3 py-2 text-sm bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="submit"
+                            disabled={requestReviewSubmitting}
+                            className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg text-white disabled:opacity-50 transition-colors ${requestReviewAction === 'approve' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-500 hover:bg-red-600'}`}
+                          >
+                            {requestReviewSubmitting ? 'Saving…' : `Confirm ${requestReviewAction === 'approve' ? 'Approval' : 'Rejection'}`}
+                          </button>
+                          <button type="button" onClick={() => setReviewingRequestId(null)} className="text-xs px-3 py-1.5 rounded-lg text-gray-500 hover:text-gray-700 dark:text-surface-400">
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Pagination */}
+            {requestTotalPages > 1 && (
+              <div className="flex items-center justify-between mt-5">
+                <span className="text-sm text-gray-500 dark:text-surface-400">Page {requestPage} of {requestTotalPages}</span>
+                <div className="flex gap-2">
+                  <button onClick={() => setRequestPage(p => Math.max(1, p - 1))} disabled={requestPage === 1} className="px-3 py-1.5 text-sm rounded border dark:border-surface-700 hover:bg-white dark:hover:bg-surface-900 disabled:opacity-50">
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button onClick={() => setRequestPage(p => Math.min(requestTotalPages, p + 1))} disabled={requestPage === requestTotalPages} className="px-3 py-1.5 text-sm rounded border dark:border-surface-700 hover:bg-white dark:hover:bg-surface-900 disabled:opacity-50">
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>

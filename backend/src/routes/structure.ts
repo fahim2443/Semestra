@@ -38,5 +38,11 @@ router.post('/topics', authenticate, requireVerified, requireUniversityMember, w
 // Full hierarchy
 router.get('/hierarchy/:universityId', optionalAuth, requireUniversityAccess, wrap(structureController.getFullHierarchy));
 
+// Check if university has structure (for first-time upload flow)
+router.get('/check-structure/:universityId', authenticate, wrap(structureController.checkUniversityStructure));
+
+// Create full structure in one go (major + semester + subject)
+router.post('/create-full', authenticate, requireVerified, requireUniversityMember, wrap(structureController.createFullStructure));
+
 export default router;
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, ThumbsUp, MessageSquare, Reply, CheckCircle2, ShieldCheck, X, Check } from 'lucide-react';
+import { Bell, ThumbsUp, MessageSquare, Reply, CheckCircle2, ShieldCheck, X, Check, Inbox } from 'lucide-react';
 import { api } from '@/lib/api';
 import { AppNotification, NotificationType } from '@/types';
 
@@ -12,6 +12,7 @@ const TYPE_ICON: Record<NotificationType, React.ReactNode> = {
   REPLY:             <Reply className="h-3.5 w-3.5 text-purple-500" />,
   REQUEST_FULFILLED: <CheckCircle2 className="h-3.5 w-3.5 text-amber-500" />,
   ROLE_UPDATED:      <ShieldCheck className="h-3.5 w-3.5 text-red-500" />,
+  ADMIN_REQUEST:     <Inbox className="h-3.5 w-3.5 text-emerald-500" />,
 };
 
 function timeAgo(dateStr: string): string {

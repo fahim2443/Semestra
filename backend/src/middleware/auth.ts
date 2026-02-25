@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { supabaseAdmin } from '../config/supabase';
 import prisma from '../config/database';
 
-type UserRole = 'STUDENT' | 'CLASS_REP' | 'ADMIN';
+type UserRole = 'STUDENT' | 'CLASS_REP' | 'UNI_ADMIN' | 'ADMIN';
 
 export interface AuthPayload {
   userId: string;
@@ -31,15 +31,39 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
 
   // Try to find by supabaseId first
   let user = await prisma.user.findUnique({ where: { supabaseId: supabaseUser.id } });
-  if (user) return user;
+  if (user) {
+    // If user has no university, try to auto-associate from email domain
+    if (!user.universityId) {
+      const domain = email.split('@')[1];
+      if (domain) {
+        const university = await prisma.university.findUnique({ where: { emailDomain: domain } });
+        if (university) {
+          user = await prisma.user.update({
+            where: { id: user.id },
+            data: { universityId: university.id },
+          });
+        }
+      }
+    }
+    return user;
+  }
 
   // Try to find by email (pre-existing user before Supabase migration)
   user = await prisma.user.findUnique({ where: { email } });
   if (user) {
-    // Link existing user to Supabase
+    // Link existing user to Supabase + auto-associate university if missing
+    const domain = email.split('@')[1];
+    const university = (!user.universityId && domain)
+      ? await prisma.university.findUnique({ where: { emailDomain: domain } })
+      : null;
+
     return prisma.user.update({
       where: { id: user.id },
-      data: { supabaseId: supabaseUser.id, isVerified: true },
+      data: {
+        supabaseId: supabaseUser.id,
+        isVerified: true,
+        ...(university ? { universityId: university.id } : {}),
+      },
     });
   }
 

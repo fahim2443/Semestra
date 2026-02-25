@@ -3,7 +3,7 @@ import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { activityService } from '../services/activityService';
 
-const ROLES_THAT_CAN_DELETE = ['CLASS_REP', 'ADMIN'];
+const ROLES_THAT_CAN_DELETE = ['CLASS_REP', 'UNI_ADMIN', 'ADMIN'];
 
 const getStringParam = (value: string | string[] | undefined): string => {
   if (Array.isArray(value)) return value[0];
@@ -183,6 +183,76 @@ export const structureController = {
     });
 
     res.json(hierarchy);
+  },
+
+  // ─── Check if university has any structure (for first-time upload flow) ────
+
+  async checkUniversityStructure(req: Request, res: Response): Promise<void> {
+    const universityId = getStringParam(req.params.universityId);
+
+    const majorCount = await prisma.major.count({ where: { universityId } });
+
+    // If no majors at all, it's the first time
+    if (majorCount === 0) {
+      res.json({ hasStructure: false, majorCount: 0, message: 'No structure found. Please set up your university structure.' });
+      return;
+    }
+
+    res.json({ hasStructure: true, majorCount });
+  },
+
+  // ─── Create full structure in one go (major + semester + subject) ────────
+
+  async createFullStructure(req: Request, res: Response): Promise<void> {
+    const { universityId, majorName, majorCode, semesterNumber, semesterName, subjectName, subjectCode } = req.body;
+
+    if (!universityId || !majorName || !majorCode || !semesterNumber || !subjectName || !subjectCode) {
+      throw new AppError('All fields are required: universityId, majorName, majorCode, semesterNumber, subjectName, subjectCode', 400);
+    }
+
+    const effectiveSemesterName = semesterName || `Semester ${semesterNumber}`;
+
+    // Check university exists
+    const university = await prisma.university.findUnique({ where: { id: universityId } });
+    if (!university) throw new AppError('University not found', 404);
+
+    // Create or find major
+    let major = await prisma.major.findUnique({
+      where: { universityId_code: { universityId, code: majorCode.toUpperCase() } },
+    });
+    if (!major) {
+      major = await prisma.major.create({
+        data: { name: majorName, code: majorCode.toUpperCase(), universityId },
+      });
+    }
+
+    // Create or find semester
+    let semester = await prisma.semester.findUnique({
+      where: { majorId_number: { majorId: major.id, number: parseInt(semesterNumber) } },
+    });
+    if (!semester) {
+      semester = await prisma.semester.create({
+        data: { name: effectiveSemesterName, number: parseInt(semesterNumber), majorId: major.id },
+      });
+    }
+
+    // Create or find subject
+    let subject = await prisma.subject.findUnique({
+      where: { semesterId_code: { semesterId: semester.id, code: subjectCode.toUpperCase() } },
+    });
+    if (!subject) {
+      subject = await prisma.subject.create({
+        data: { name: subjectName, code: subjectCode.toUpperCase(), semesterId: semester.id },
+      });
+    }
+
+    res.status(201).json({
+      message: 'Structure created successfully',
+      major: { id: major.id, name: major.name, code: major.code },
+      semester: { id: semester.id, name: semester.name, number: semester.number },
+      subject: { id: subject.id, name: subject.name, code: subject.code },
+      university: { id: university.id, name: university.name, slug: university.slug },
+    });
   },
 
   // ─── Delete Major ────────────────────────────────────────────────

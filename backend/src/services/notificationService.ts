@@ -1,6 +1,6 @@
 import prisma from '../config/database';
 
-type NotificationType = 'UPVOTE' | 'COMMENT' | 'REPLY' | 'REQUEST_FULFILLED' | 'ROLE_UPDATED';
+type NotificationType = 'UPVOTE' | 'COMMENT' | 'REPLY' | 'REQUEST_FULFILLED' | 'ROLE_UPDATED' | 'ADMIN_REQUEST';
 
 interface CreateNotificationParams {
   userId: string;       // recipient

@@ -6,11 +6,12 @@ import type { User } from '@/types';
  * Gmail user (no university)  → view + download public groups only
  * STUDENT (verified, with uni) → create structure, upload materials, no delete
  * CLASS_REP                    → everything STUDENT can + delete files/folders
- * ADMIN                        → highest role, full control across all universities
+ * UNI_ADMIN                    → major-level admin, can manage their major's students
+ * ADMIN                        → highest role, full control across all universities (super admin)
  */
 
-const DELETE_ROLES = ['CLASS_REP', 'ADMIN'] as const;
-const ELEVATED_ROLES = ['CLASS_REP', 'ADMIN'] as const;
+const DELETE_ROLES = ['CLASS_REP', 'UNI_ADMIN', 'ADMIN'] as const;
+const ELEVATED_ROLES = ['CLASS_REP', 'UNI_ADMIN', 'ADMIN'] as const;
 
 /** User belongs to a university (not a Gmail-only viewer). */
 export function hasUniversity(user: User | null | undefined): boolean {
@@ -53,4 +54,11 @@ export function canContributeToUniversity(user: User | null | undefined, univers
   if (!user || !user.isVerified) return false;
   if (user.role === 'ADMIN') return true;
   return user.university?.id === universityId;
+}
+
+/** User can upload to a specific major (must be their own major within their university). */
+export function canUploadToMajor(user: User | null | undefined, universityId: string, majorId: string): boolean {
+  if (!user || !user.isVerified) return false;
+  if (user.role === 'ADMIN') return true;
+  return user.university?.id === universityId && user.major?.id === majorId;
 }

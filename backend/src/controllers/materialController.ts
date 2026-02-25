@@ -77,13 +77,14 @@ export const materialController = {
       throw new AppError('You can only upload to your own university', 403);
     }
 
-    // Verify user belongs to this major (skip for ADMIN)
-    if (
-      req.user!.majorId &&
-      req.user!.majorId !== subjectMajorId &&
-      !['ADMIN'].includes(req.user!.role)
-    ) {
-      throw new AppError('You can only upload materials to subjects in your own major', 403);
+    // Verify user has selected a major and it matches the subject's major (skip for ADMIN)
+    if (req.user!.role !== 'ADMIN') {
+      if (!req.user!.majorId) {
+        throw new AppError('You must select a major before uploading materials. Go to your university page to choose your major.', 403);
+      }
+      if (req.user!.majorId !== subjectMajorId) {
+        throw new AppError('You can only upload materials to subjects in your own major. You can view and download materials from any major.', 403);
+      }
     }
 
     // ── Storage limit check ──────────────────────────────────────
@@ -215,13 +216,14 @@ export const materialController = {
       throw new AppError('You can only upload to your own university', 403);
     }
 
-    // Verify user belongs to this major (skip for ADMIN)
-    if (
-      req.user!.majorId &&
-      req.user!.majorId !== subjectMajorId &&
-      !['ADMIN'].includes(req.user!.role)
-    ) {
-      throw new AppError('You can only upload materials to subjects in your own major', 403);
+    // Verify user has selected a major and it matches the subject's major (skip for ADMIN)
+    if (req.user!.role !== 'ADMIN') {
+      if (!req.user!.majorId) {
+        throw new AppError('You must select a major before uploading materials. Go to your university page to choose your major.', 403);
+      }
+      if (req.user!.majorId !== subjectMajorId) {
+        throw new AppError('You can only upload materials to subjects in your own major. You can view and download materials from any major.', 403);
+      }
     }
 
     // Storage limit check for total batch size

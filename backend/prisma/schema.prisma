@@ -27,6 +27,7 @@ model University {
   activityLogs    ActivityLog[]
   deleteVotes     UniversityDeleteVote[]
   bookmarks       Bookmark[]
+  adminRequests   AdminRequest[]
 
   @@index([slug])
   @@index([emailDomain])
@@ -51,6 +52,7 @@ model Major {
   semesters     Semester[]
   users         User[]
   bookmarks     Bookmark[]
+  adminRequests AdminRequest[]
 
   @@unique([universityId, code])
   @@index([universityId])
@@ -145,6 +147,7 @@ model User {
   reportsReviewed   Report[]        @relation("ReportsReviewed")
   notifications     Notification[]  @relation("NotificationsReceived")
   notificationsSent Notification[]  @relation("NotificationsSent")
+  adminRequests     AdminRequest[]
 
   @@index([universityId])
   @@index([majorId])
@@ -156,7 +159,8 @@ model User {
 enum UserRole {
   STUDENT
   CLASS_REP     // Class Representative – can delete files & folders
-  ADMIN         // Highest role – full control across all universities
+  UNI_ADMIN     // University/Major Admin – manages a specific major in their university
+  ADMIN         // Highest role – full control across all universities (super admin)
 }
 
 // ─── Material ──────────────────────────────────────────────────────────────────
@@ -517,6 +521,7 @@ enum NotificationType {
   REPLY
   REQUEST_FULFILLED
   ROLE_UPDATED
+  ADMIN_REQUEST
 }
 
 // ─── University Delete Vote ────────────────────────────────────────────────────
@@ -552,6 +557,48 @@ model ActivityLog {
   @@index([universityId, createdAt(sort: Desc)])
   @@index([userId])
   @@index([materialId])
+}
+
+// ─── Admin Request (apply to become a university/major admin) ──────────────────
+
+model AdminRequest {
+  id           String             @id @default(uuid())
+  userId       String
+  universityId String
+  majorId      String
+  status       AdminRequestStatus @default(PENDING)
+  message      String?                          // optional message from user
+  reviewNote   String?                          // note from super admin
+  reviewedAt   DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  university   University         @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  major        Major              @relation(fields: [majorId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, majorId])                   // one request per user per major
+  @@index([status, createdAt(sort: Desc)])
+  @@index([universityId])
+}
+
+enum AdminRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ─── Predefined University List (for dropdown) ────────────────────────────────
+
+model PredefinedUniversity {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  emailDomain String   @unique                  // e.g. "bracu.ac.bd"
+  country     String?  @default("Bangladesh")
+  createdAt   DateTime @default(now())
+
+  @@index([name])
+  @@index([emailDomain])
 }
 
 enum LogAction {

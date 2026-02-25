@@ -4,6 +4,7 @@ import { AppError } from '../middleware/errorHandler';
 import { activityService } from '../services/activityService';
 
 const REQUIRED_DELETE_VOTES = 5;
+const MAX_UNIVERSITIES = 6; // Maximum university groups allowed on the platform
 
 const getStringParam = (value: string | string[] | undefined): string => {
   if (Array.isArray(value)) return value[0];
@@ -11,6 +12,26 @@ const getStringParam = (value: string | string[] | undefined): string => {
 };
 
 export const universityController = {
+  /** GET /api/universities/predefined — List all predefined universities for dropdown */
+  async listPredefined(_req: Request, res: Response): Promise<void> {
+    const predefined = await prisma.predefinedUniversity.findMany({
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, emailDomain: true, country: true },
+    });
+    res.json(predefined);
+  },
+
+  /** GET /api/universities/group-stats — Public stats on group creation slots */
+  async groupStats(_req: Request, res: Response): Promise<void> {
+    const currentCount = await prisma.university.count();
+    res.json({
+      currentCount,
+      maxCount: MAX_UNIVERSITIES,
+      slotsRemaining: Math.max(0, MAX_UNIVERSITIES - currentCount),
+      isFull: currentCount >= MAX_UNIVERSITIES,
+    });
+  },
+
   async create(req: Request, res: Response): Promise<void> {
     const { name, slug, emailDomain, viewAccess, description, logoUrl } = req.body;
 
@@ -87,7 +108,21 @@ export const universityController = {
       throw new AppError('universityName and emailDomain are required', 400);
     }
 
+    // Check global university limit
+    const currentCount = await prisma.university.count();
+    if (currentCount >= MAX_UNIVERSITIES) {
+      throw new AppError(`University group limit reached (${MAX_UNIVERSITIES}/${MAX_UNIVERSITIES}). No more groups can be created at this time.`, 403);
+    }
+
     const domain = emailDomain.toLowerCase();
+
+    // Validate against predefined universities list
+    const predefined = await prisma.predefinedUniversity.findUnique({
+      where: { emailDomain: domain },
+    });
+    if (!predefined) {
+      throw new AppError('This university is not in our supported list. Please select a university from the dropdown.', 400);
+    }
 
     // Check if university already exists for this domain
     const existingUniversity = await prisma.university.findUnique({
@@ -97,8 +132,11 @@ export const universityController = {
       throw new AppError('A university group already exists for this email domain. Please sign in instead.', 409);
     }
 
+    // Use the predefined university name (authoritative)
+    const actualName = predefined.name;
+
     // Generate slug from university name
-    const slug = universityName
+    const slug = actualName
       .toLowerCase()
       .replace(/[^a-z0-9\s-]/g, '')
       .replace(/\s+/g, '-')
@@ -113,23 +151,23 @@ export const universityController = {
 
     const university = await prisma.university.create({
       data: {
-        name: universityName,
+        name: actualName,
         slug,
         emailDomain: domain,
         viewAccess: viewAccess === 'PUBLIC' ? 'PUBLIC' : 'UNIVERSITY_ONLY',
       },
     });
 
-    // If the requester is authenticated, make them the admin of this university
+    // Associate the user with this university (but do NOT make them admin)
     if (req.user) {
       await prisma.user.update({
         where: { id: req.user.userId },
-        data: { universityId: university.id, role: 'ADMIN' },
+        data: { universityId: university.id },
       });
     }
 
     res.status(201).json({
-      message: 'University group created!',
+      message: 'University group created! You can apply for admin access from the university page.',
       university: {
         id: university.id,
         name: university.name,

@@ -8,6 +8,11 @@ import { errorHandler, notFound } from './middleware/errorHandler';
 import { ensureBucket, getS3Client } from './services/storageService';
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 
+// Fix BigInt JSON serialization globally
+(BigInt.prototype as any).toJSON = function () {
+  return Number(this);
+};
+
 // Routes
 import authRoutes from './routes/auth';
 import universityRoutes from './routes/university';
@@ -21,6 +26,7 @@ import requestRoutes from './routes/request';
 import commentRoutes from './routes/comment';
 import reportRoutes from './routes/report';
 import notificationRoutes from './routes/notification';
+import adminRequestRoutes from './routes/adminRequest';
 
 const app = express();
 
@@ -113,6 +119,7 @@ app.use('/api/requests', requestRoutes);
 app.use('/api/comments', commentRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/admin-requests', adminRequestRoutes);
 
 // ─── Error Handling ────────────────────────────────────────────────
 
