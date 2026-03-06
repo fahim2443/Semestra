@@ -65,10 +65,25 @@ export const structureController = {
       orderBy: { number: 'asc' },
       include: {
         _count: { select: { subjects: true } },
+        subjects: {
+          take: 5,
+          orderBy: { name: 'asc' },
+          select: { id: true, name: true, code: true },
+        },
       },
     });
 
-    res.json(semesters);
+    // Map subjects into previewItems for folder cards
+    const result = semesters.map((sem: any) => {
+      const previewItems = sem.subjects.map((s: any) => ({
+        id: s.id,
+        title: s.name,
+      }));
+      const { subjects, ...rest } = sem;
+      return { ...rest, previewItems };
+    });
+
+    res.json(result);
   },
 
   // ─── Subjects ────────────────────────────────────────────────────
@@ -76,12 +91,17 @@ export const structureController = {
   async createSubject(req: Request, res: Response): Promise<void> {
     const { semesterId, name, code } = req.body;
 
-    if (!semesterId || !name || !code) {
-      throw new AppError('semesterId, name, and code are required', 400);
+    if (!semesterId || !name) {
+      throw new AppError('semesterId and name are required', 400);
     }
 
+    // Auto-generate code from name if not provided (e.g. "Data Structures" -> "DS")
+    const effectiveCode = code
+      ? code.toUpperCase()
+      : name.trim().split(/\s+/).map((w: string) => w[0]).join('').toUpperCase();
+
     const subject = await prisma.subject.create({
-      data: { name, code: code.toUpperCase(), semesterId },
+      data: { name, code: effectiveCode, semesterId },
     });
 
     res.status(201).json(subject);
@@ -96,10 +116,27 @@ export const structureController = {
       include: {
         _count: { select: { materials: { where: { isDeleted: false } } } },
         topics: { orderBy: { name: 'asc' } },
+        materials: {
+          where: { isDeleted: false },
+          take: 5,
+          orderBy: { createdAt: 'desc' },
+          select: { id: true, title: true, materialType: true },
+        },
       },
     });
 
-    res.json(subjects);
+    // Map materials into previewItems for folder cards
+    const result = subjects.map((subj: any) => {
+      const previewItems = subj.materials.map((m: any) => ({
+        id: m.id,
+        title: m.title,
+        materialType: m.materialType,
+      }));
+      const { materials, ...rest } = subj;
+      return { ...rest, previewItems };
+    });
+
+    res.json(result);
   },
 
   async getSubjectById(req: Request, res: Response): Promise<void> {
@@ -206,9 +243,14 @@ export const structureController = {
   async createFullStructure(req: Request, res: Response): Promise<void> {
     const { universityId, majorName, majorCode, semesterNumber, semesterName, subjectName, subjectCode } = req.body;
 
-    if (!universityId || !majorName || !majorCode || !semesterNumber || !subjectName || !subjectCode) {
-      throw new AppError('All fields are required: universityId, majorName, majorCode, semesterNumber, subjectName, subjectCode', 400);
+    if (!universityId || !majorName || !majorCode || !semesterNumber || !subjectName) {
+      throw new AppError('All fields are required: universityId, majorName, majorCode, semesterNumber, subjectName', 400);
     }
+
+    // Auto-generate subject code from name if not provided
+    const effectiveSubjectCode = subjectCode
+      ? subjectCode.toUpperCase()
+      : subjectName.trim().split(/\s+/).map((w: string) => w[0]).join('').toUpperCase();
 
     const effectiveSemesterName = semesterName || `Semester ${semesterNumber}`;
 
@@ -238,11 +280,11 @@ export const structureController = {
 
     // Create or find subject
     let subject = await prisma.subject.findUnique({
-      where: { semesterId_code: { semesterId: semester.id, code: subjectCode.toUpperCase() } },
+      where: { semesterId_code: { semesterId: semester.id, code: effectiveSubjectCode } },
     });
     if (!subject) {
       subject = await prisma.subject.create({
-        data: { name: subjectName, code: subjectCode.toUpperCase(), semesterId: semester.id },
+        data: { name: subjectName, code: effectiveSubjectCode, semesterId: semester.id },
       });
     }
 

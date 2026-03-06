@@ -86,6 +86,11 @@ export const universityController = {
           orderBy: { name: 'asc' },
           include: {
             _count: { select: { semesters: true } },
+            semesters: {
+              take: 5,
+              orderBy: { number: 'asc' },
+              select: { id: true, name: true, number: true },
+            },
           },
         },
         _count: {
@@ -98,7 +103,20 @@ export const universityController = {
       throw new AppError('University not found', 404);
     }
 
-    res.json(university);
+    // Map semesters into previewItems per major
+    const result = {
+      ...university,
+      majors: university.majors.map((major: any) => {
+        const previewItems = (major.semesters || []).map((sem: any) => ({
+          id: sem.id,
+          title: sem.name,
+        }));
+        const { semesters, ...rest } = major;
+        return { ...rest, previewItems };
+      }),
+    };
+
+    res.json(result);
   },
 
   async createGroup(req: Request, res: Response): Promise<void> {
@@ -159,7 +177,8 @@ export const universityController = {
     });
 
     // Associate the user with this university (but do NOT make them admin)
-    if (req.user) {
+    // Skip for ADMIN (super admin) — they should not be tied to any university
+    if (req.user && req.user.role !== 'ADMIN') {
       await prisma.user.update({
         where: { id: req.user.userId },
         data: { universityId: university.id },

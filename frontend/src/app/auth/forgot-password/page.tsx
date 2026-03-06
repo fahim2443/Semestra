@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
 import { Mail, ArrowLeft, CheckCircle } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
+import { ShimmerButton } from '@/components/ui/shimmer-button';
 
 export default function ForgotPasswordPage() {
   const { resetPassword } = useAuth();
@@ -87,9 +88,9 @@ export default function ForgotPasswordPage() {
                 </div>
               </div>
 
-              <button type="submit" disabled={loading} className="btn-primary w-full">
+              <ShimmerButton type="submit" disabled={loading} className="w-full">
                 {loading ? 'Sending...' : 'Send reset link'}
-              </button>
+              </ShimmerButton>
             </form>
           </>
         )}

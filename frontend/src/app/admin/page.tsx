@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { Shield, Search, ChevronLeft, ChevronRight, Check, X, UserCog, Building2, ShieldCheck, ShieldX, Flag, ExternalLink, CheckCircle2, XCircle, AlertTriangle, Inbox, Clock, ThumbsUp, ThumbsDown, MessageSquare } from 'lucide-react';
 import { Report, REPORT_REASON_LABELS, ReportReason, ReportStatus, AdminRequest } from '@/types';
-import CatLoader from '@/components/ui/CatLoader';
+import Loading from '@/components/ui/circle-unique-load';
 
 const ROLES = ['STUDENT', 'CLASS_REP', 'UNI_ADMIN', 'ADMIN'] as const;
 
@@ -239,7 +239,7 @@ export default function AdminPage() {
   };
 
   if (authLoading || !isAdmin) {
-    return <CatLoader message="Loading admin panel..." />;
+    return <Loading message="Loading admin panel..." />;
   }
 
   return (

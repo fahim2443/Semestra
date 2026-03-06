@@ -32,8 +32,15 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
   // Try to find by supabaseId first
   let user = await prisma.user.findUnique({ where: { supabaseId: supabaseUser.id } });
   if (user) {
-    // If user has no university, try to auto-associate from email domain
-    if (!user.universityId) {
+    // ADMIN (super admin) should NOT be associated with any university
+    if (user.role === 'ADMIN' && user.universityId) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { universityId: null, majorId: null },
+      });
+    }
+    // Non-admin without university: try to auto-associate from email domain
+    if (!user.universityId && user.role !== 'ADMIN') {
       const domain = email.split('@')[1];
       if (domain) {
         const university = await prisma.university.findUnique({ where: { emailDomain: domain } });
@@ -52,8 +59,9 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
   user = await prisma.user.findUnique({ where: { email } });
   if (user) {
     // Link existing user to Supabase + auto-associate university if missing
+    // ADMIN (super admin) should NOT be auto-associated with any university
     const domain = email.split('@')[1];
-    const university = (!user.universityId && domain)
+    const university = (!user.universityId && user.role !== 'ADMIN' && domain)
       ? await prisma.university.findUnique({ where: { emailDomain: domain } })
       : null;
 

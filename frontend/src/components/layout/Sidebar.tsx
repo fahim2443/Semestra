@@ -79,6 +79,7 @@ export default function Sidebar() {
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [storage, setStorage] = useState<{ storageUsedBytes: number; storageLimitBytes: number; percentUsed: number } | null>(null);
+  const [browsingUniversitySlug, setBrowsingUniversitySlug] = useState<string | null>(null);
 
   // On desktop: expand when hovered OR when pinned open
   const isExpanded = expanded || hovered;
@@ -91,13 +92,39 @@ export default function Sidebar() {
       .catch(() => {});
   }, [user]);
 
-  // Load storage usage when user has a university
+  // Load storage usage for the user's university OR for ADMIN browsing a university page
   useEffect(() => {
-    if (!user?.university?.id) return;
-    api.universities.getStorageUsage(user.university.id)
-      .then(data => setStorage(data))
-      .catch(() => {});
-  }, [user?.university?.id]);
+    if (!user) return;
+
+    // For regular users with a university
+    if (user.university?.id) {
+      api.universities.getStorageUsage(user.university.id)
+        .then(data => setStorage(data))
+        .catch(() => {});
+      return;
+    }
+
+    // For ADMINs: detect university from URL and load its storage
+    if (user.role === 'ADMIN') {
+      const match = pathname.match(/^\/university\/([^/]+)/);
+      const slug = match ? match[1] : null;
+      if (slug && slug !== browsingUniversitySlug) {
+        setBrowsingUniversitySlug(slug);
+        api.universities.getBySlug(slug)
+          .then((uni) => {
+            if (uni?.id) {
+              return api.universities.getStorageUsage(uni.id);
+            }
+            return null;
+          })
+          .then(data => { if (data) setStorage(data); })
+          .catch(() => {});
+      } else if (!slug) {
+        setStorage(null);
+        setBrowsingUniversitySlug(null);
+      }
+    }
+  }, [user?.university?.id, user?.role, pathname]);
 
   const isActive = (href: string) =>
     href === '/' ? pathname === '/' : pathname.startsWith(href);
@@ -237,8 +264,8 @@ export default function Sidebar() {
               </>
             )}
 
-            {/* Storage Tracker – visible for all users with a university */}
-            {user.university && storage && (
+            {/* Storage Tracker – visible for users with a university or ADMINs browsing one */}
+            {(user.university || user.role === 'ADMIN') && storage && (
               <div className="mt-2">
                 {isExpanded ? (
                   <div className="rounded-xl bg-surface-50 dark:bg-surface-900/50 p-3 mx-1">

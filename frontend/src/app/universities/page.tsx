@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useRequireAuth } from '@/lib/auth';
 import { Building2, Users, FolderTree, Globe, Lock } from 'lucide-react';
-import CatLoader from '@/components/ui/CatLoader';
+import Loading from '@/components/ui/circle-unique-load';
 
 export default function UniversitiesPage() {
   const { loading: authLoading } = useRequireAuth();
@@ -21,7 +21,7 @@ export default function UniversitiesPage() {
   }, [authLoading]);
 
   if (loading) {
-    return <CatLoader message="Fetching universities..." />;
+    return <Loading message="Fetching universities..." />;
   }
 
   return (

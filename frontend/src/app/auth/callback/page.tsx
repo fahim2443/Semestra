@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { createSupabaseClient } from '@/lib/supabase';
 import { api } from '@/lib/api';
 import BrandLogo from '@/components/BrandLogo';
-import CatLoader from '@/components/ui/CatLoader';
+import Loading from '@/components/ui/circle-unique-load';
+import { ShimmerButton } from '@/components/ui/shimmer-button';
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -113,16 +114,15 @@ export default function AuthCallbackPage() {
         {error ? (
           <div className="space-y-3">
             <p className="text-red-600 dark:text-red-400 text-sm">{error}</p>
-            <button
+            <ShimmerButton
               onClick={() => router.push('/auth/login')}
-              className="btn-primary"
             >
               Go to Login
-            </button>
+            </ShimmerButton>
           </div>
         ) : (
           <div className="space-y-2">
-            <CatLoader size="sm" message="Completing sign in..." inline />
+            <Loading message="Completing sign in..." inline />
           </div>
         )}
       </div>

@@ -116,7 +116,7 @@ export const api = {
       semesterNumber: number;
       semesterName?: string;
       subjectName: string;
-      subjectCode: string;
+      subjectCode?: string;
     }) => request<any>('/structure/create-full', {
       method: 'POST',
       body: JSON.stringify(data),
@@ -125,7 +125,7 @@ export const api = {
       request<any>('/structure/majors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
     createSemester: (data: { majorId: string; name: string; number: number }) =>
       request<any>('/structure/semesters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
-    createSubject: (data: { semesterId: string; name: string; code: string }) =>
+    createSubject: (data: { semesterId: string; name: string; code?: string }) =>
       request<any>('/structure/subjects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
     deleteMajor: (majorId: string) =>
       request<any>(`/structure/majors/${majorId}`, { method: 'DELETE' }),

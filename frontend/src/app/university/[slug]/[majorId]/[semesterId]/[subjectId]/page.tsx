@@ -13,7 +13,9 @@ import {
 import { MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, MaterialType, ExamType, MaterialRequest } from '@/types';
 import { canContributeToUniversity, canUploadToMajor } from '@/lib/permissions';
 import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
-import CatLoader from '@/components/ui/CatLoader';
+import { ShimmerButton } from '@/components/ui/shimmer-button';
+import Loading from '@/components/ui/circle-unique-load';
+import { NotFound } from '@/components/ui/not-found-2';
 
 type SortOption = 'createdAt' | 'downloads' | 'upvotes' | 'examRelevance';
 
@@ -214,8 +216,8 @@ export default function SubjectPage() {
     CLOSED: 'bg-gray-100 dark:bg-surface-700 text-gray-500 dark:text-surface-400',
   };
 
-  if (loading) return <CatLoader message="Loading subject..." />;
-  if (!subject) return <div className="text-center py-20 text-gray-500 dark:text-surface-400">Subject not found</div>;
+  if (loading) return <Loading message="Loading subject..." />;
+  if (!subject) return <NotFound code="404" description="Subject not found or may have been removed." />;
 
   const uni = subject.semester?.major?.university;
   const subjectMajorId = subject.semester?.major?.id;
@@ -269,10 +271,10 @@ export default function SubjectPage() {
             </button>
           )}
           {userCanUpload && (
-            <button onClick={() => setShowUpload(true)} className="btn-primary gap-1.5">
+            <ShimmerButton onClick={() => setShowUpload(true)} className="gap-1.5">
               <Upload className="h-4 w-4" />
               Upload
-            </button>
+            </ShimmerButton>
           )}
         </div>
       </div>
@@ -383,10 +385,10 @@ export default function SubjectPage() {
             <div className="card text-center py-16">
               <p className="text-gray-500 dark:text-surface-400">No materials found.</p>
               {user?.isVerified && (
-                <button onClick={() => setShowUpload(true)} className="btn-primary mt-4 gap-1.5">
+                <ShimmerButton onClick={() => setShowUpload(true)} className="mt-4 gap-1.5">
                   <Upload className="h-4 w-4" />
                   Be the first to upload
-                </button>
+                </ShimmerButton>
               )}
             </div>
           ) : (
@@ -491,10 +493,10 @@ export default function SubjectPage() {
               ))}
             </div>
             {user && (
-              <button onClick={() => setShowRequestForm(true)} className="btn-primary gap-1.5">
+              <ShimmerButton onClick={() => setShowRequestForm(true)} className="gap-1.5">
                 <MessageSquarePlus className="h-4 w-4" />
                 New Request
-              </button>
+              </ShimmerButton>
             )}
           </div>
 
@@ -509,10 +511,10 @@ export default function SubjectPage() {
                 {requestStatusFilter === 'OPEN' ? 'No open requests yet.' : `No ${requestStatusFilter.toLowerCase()} requests.`}
               </p>
               {user && requestStatusFilter === 'OPEN' && (
-                <button onClick={() => setShowRequestForm(true)} className="btn-primary mt-4 gap-1.5">
+                <ShimmerButton onClick={() => setShowRequestForm(true)} className="mt-4 gap-1.5">
                   <MessageSquarePlus className="h-4 w-4" />
                   Request a material
-                </button>
+                </ShimmerButton>
               )}
             </div>
           ) : (
@@ -665,9 +667,9 @@ export default function SubjectPage() {
                 <button type="button" onClick={() => setShowRequestForm(false)} className="btn-secondary">
                   Cancel
                 </button>
-                <button type="submit" disabled={submittingRequest || !requestForm.title.trim()} className="btn-primary">
+                <ShimmerButton type="submit" disabled={submittingRequest || !requestForm.title.trim()}>
                   {submittingRequest ? 'Submitting...' : 'Submit Request'}
-                </button>
+                </ShimmerButton>
               </div>
             </form>
           </div>
@@ -701,14 +703,14 @@ export default function SubjectPage() {
             </select>
             <div className="flex justify-end gap-3">
               <button onClick={() => setFulfillState(null)} className="btn-secondary">Cancel</button>
-              <button
+              <ShimmerButton
                 onClick={handleFulfill}
                 disabled={!selectedMaterial || fulfilling}
-                className="btn-primary gap-1.5"
+                className="gap-1.5"
               >
                 <CheckCircle className="h-4 w-4" />
                 {fulfilling ? 'Fulfilling...' : 'Mark as Fulfilled'}
-              </button>
+              </ShimmerButton>
             </div>
           </div>
         </div>

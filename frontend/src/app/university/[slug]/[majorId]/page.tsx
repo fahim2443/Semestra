@@ -1,18 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useRequireAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { Calendar, Plus, X, Trash2, Download } from 'lucide-react';
 import { canContributeToUniversity, canDelete } from '@/lib/permissions';
+import { ShimmerButton } from '@/components/ui/shimmer-button';
 import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
-import CatLoader from '@/components/ui/CatLoader';
+import AnimatedFolder, { FOLDER_GRADIENTS, childrenToProjects } from '@/components/ui/3d-folder';
+import Loading from '@/components/ui/circle-unique-load';
 
 export default function MajorPage() {
   const { slug, majorId } = useParams<{ slug: string; majorId: string }>();
+  const router = useRouter();
   const { user, loading: authLoading } = useRequireAuth();
   const [semesters, setSemesters] = useState<any[]>([]);
   const [major, setMajor] = useState<any>(null);
@@ -100,7 +103,7 @@ export default function MajorPage() {
     }
   };
 
-  if (loading) return <CatLoader message="Loading semesters..." />;
+  if (loading) return <Loading message="Loading semesters..." />;
 
   return (
     <div className="space-y-6">
@@ -167,10 +170,10 @@ export default function MajorPage() {
               required
             />
           </div>
-          <button type="submit" disabled={submitting} className="btn-primary gap-1.5 whitespace-nowrap">
+          <ShimmerButton type="submit" disabled={submitting} className="gap-1.5 whitespace-nowrap">
             <Plus className="h-4 w-4" />
             {submitting ? 'Adding...' : 'Add'}
-          </button>
+          </ShimmerButton>
         </form>
       )}
 
@@ -180,26 +183,25 @@ export default function MajorPage() {
           {userCanContribute && <p className="text-sm text-gray-400 dark:text-surface-500 mt-1">Click &quot;Add Semester&quot; to create one.</p>}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {semesters.map((sem: any) => (
-            <div key={sem.id} className="card group text-center relative">
-              <Link href={`/university/${slug}/${majorId}/${sem.id}`} className="block">
-                <div className="text-2xl font-bold text-brand-600 dark:text-brand-400 group-hover:text-brand-700 dark:group-hover:text-brand-300">
-                  {sem.number}
-                </div>
-                <div className="text-sm font-medium text-gray-900 dark:text-surface-50 mt-1">{sem.name}</div>
-                <div className="text-xs text-gray-400 dark:text-surface-500 mt-1">
-                  {sem._count?.subjects || 0} subjects
-                </div>
-              </Link>
-              <div className="absolute top-2 left-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 justify-items-center">
+          {semesters.map((sem: any, index: number) => (
+            <div key={sem.id} className="relative w-full">
+              <AnimatedFolder
+                title={sem.name}
+                projects={childrenToProjects(sem.previewItems, sem._count?.subjects || 0, 'Subject')}
+                gradient={FOLDER_GRADIENTS[index % FOLDER_GRADIENTS.length]}
+                subtitle={`${sem._count?.subjects || 0} subjects`}
+                onFolderClick={() => router.push(`/university/${slug}/${majorId}/${sem.id}`)}
+                className="w-full"
+              />
+              <div className="absolute top-3 left-3 z-40">
                 <FolderBookmarkButton itemType="SEMESTER" itemId={sem.id} compact />
               </div>
               {userCanDelete && (
                 <button
-                  onClick={() => handleDeleteSemester(sem.id, sem.name)}
+                  onClick={(e) => { e.stopPropagation(); handleDeleteSemester(sem.id, sem.name); }}
                   disabled={deleting === sem.id}
-                  className="absolute top-2 right-2 p-1 rounded-lg text-gray-400 dark:text-surface-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
+                  className="absolute top-3 right-3 z-40 p-1 rounded-lg text-gray-400 dark:text-surface-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
                   title="Delete semester"
                 >
                   <Trash2 className="h-3.5 w-3.5" />

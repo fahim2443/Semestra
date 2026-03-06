@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
 import { LogOut, User, Shield, Menu, CreditCard } from 'lucide-react';
-import ThemeToggle from '@/components/ThemeToggle';
+import ThemeToggle from '@/components/ui/theme-toggle';
 import BrandLogo from '@/components/BrandLogo';
+import { ShimmerLink } from '@/components/ui/shimmer-button';
 import NotificationBell from '@/components/NotificationBell';
 import { useSidebar } from './SidebarContext';
 
@@ -66,9 +67,9 @@ export default function Navbar() {
               <Link href="/auth/login" className="btn-ghost">
                 Log in
               </Link>
-              <Link href="/auth/register" className="btn-primary">
+              <ShimmerLink href="/auth/register">
                 Sign up
-              </Link>
+              </ShimmerLink>
             </div>
           )}
         </div>

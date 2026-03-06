@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { GraduationCap, X, ChevronDown } from 'lucide-react';
+import { ShimmerButton } from '@/components/ui/shimmer-button';
 
 interface Major {
   id: string;
@@ -74,13 +75,13 @@ export default function MajorSelectBanner() {
               </select>
               <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-surface-400 pointer-events-none" />
             </div>
-            <button
+            <ShimmerButton
               onClick={handleSubmit}
               disabled={!selectedMajorId || loading}
-              className="btn-primary text-sm px-4 py-2 disabled:opacity-50"
+              className="text-sm px-4 py-2 disabled:opacity-50"
             >
               {loading ? 'Saving...' : 'Confirm'}
-            </button>
+            </ShimmerButton>
           </div>
           {error && <p className="text-xs text-red-600 dark:text-red-400 mt-1">{error}</p>}
         </div>

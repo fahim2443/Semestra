@@ -5,7 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { Settings, Save, Globe, Lock, Info, CheckCircle } from 'lucide-react';
-import CatLoader from '@/components/ui/CatLoader';
+import Loading from '@/components/ui/circle-unique-load';
+import { ShimmerButton } from '@/components/ui/shimmer-button';
 
 export default function UniversitySettingsPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -59,7 +60,7 @@ export default function UniversitySettingsPage() {
   };
 
   if (authLoading || fetching) {
-    return <CatLoader message="Loading settings..." />;
+    return <Loading message="Loading settings..." />;
   }
 
   if (!university) return null;
@@ -175,14 +176,14 @@ export default function UniversitySettingsPage() {
           >
             Cancel
           </button>
-          <button
+          <ShimmerButton
             type="submit"
             disabled={saving}
-            className="btn-primary gap-2"
+            className="gap-2"
           >
             <Save className="h-4 w-4" />
             {saving ? 'Saving…' : 'Save Changes'}
-          </button>
+          </ShimmerButton>
         </div>
       </form>
     </div>

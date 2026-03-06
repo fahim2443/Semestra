@@ -12,6 +12,7 @@ import {
 import { formatDate } from '@/lib/utils';
 import MaterialCard from '@/components/material/MaterialCard';
 import { BookmarkCollection } from '@/types';
+import { ShimmerButton } from '@/components/ui/shimmer-button';
 
 export default function ProfilePage() {
   const { user, logout } = useAuth();
@@ -28,12 +29,13 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
 
   const hasUniversity = !!user?.university;
+  const isAdmin = user?.role === 'ADMIN';
 
   useEffect(() => {
     if (!user) { router.replace('/auth/login'); return; }
 
-    // Only fetch upload stats if user belongs to a university
-    if (!hasUniversity) {
+    // Only fetch upload stats if user belongs to a university or is admin
+    if (!hasUniversity && !isAdmin) {
       setLoading(false);
       return;
     }
@@ -250,13 +252,13 @@ export default function ProfilePage() {
                 placeholder="New collection"
                 className="input-field h-9 py-1.5"
               />
-              <button
+              <ShimmerButton
                 onClick={handleCreateCollection}
                 disabled={creatingCollection || !newCollectionName.trim()}
-                className="btn-primary h-9 px-3"
+                className="h-9 px-3"
               >
                 <FolderPlus className="h-4 w-4" />
-              </button>
+              </ShimmerButton>
             </div>
           </div>
 

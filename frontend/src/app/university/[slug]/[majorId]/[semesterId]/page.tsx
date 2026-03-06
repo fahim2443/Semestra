@@ -1,18 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useRequireAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { BookOpen, Plus, X, Trash2, Download } from 'lucide-react';
 import { canContributeToUniversity, canDelete } from '@/lib/permissions';
+import { ShimmerButton } from '@/components/ui/shimmer-button';
 import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
-import CatLoader from '@/components/ui/CatLoader';
+import AnimatedFolder, { FOLDER_GRADIENTS, childrenToProjects } from '@/components/ui/3d-folder';
+import Loading from '@/components/ui/circle-unique-load';
 
 export default function SemesterPage() {
   const { slug, majorId, semesterId } = useParams<{ slug: string; majorId: string; semesterId: string }>();
+  const router = useRouter();
   const { user, loading: authLoading } = useRequireAuth();
   const [subjects, setSubjects] = useState<any[]>([]);
   const [meta, setMeta] = useState<{ university: any; major: any; semester: any }>({ university: null, major: null, semester: null });
@@ -45,16 +48,14 @@ export default function SemesterPage() {
 
   const handleAddSubject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!subName.trim() || !subCode.trim()) return;
+    if (!subName.trim()) return;
     setSubmitting(true);
     try {
       await api.structure.createSubject({
         semesterId,
         name: subName.trim(),
-        code: subCode.trim().toUpperCase(),
       });
       setSubName('');
-      setSubCode('');
       setShowAddSubject(false);
       fetchData();
     } catch (err: any) {
@@ -99,7 +100,7 @@ export default function SemesterPage() {
     }
   };
 
-  if (loading) return <CatLoader message="Loading subjects..." />;
+  if (loading) return <Loading message="Loading subjects..." />;
 
   return (
     <div className="space-y-6">
@@ -153,21 +154,10 @@ export default function SemesterPage() {
               required
             />
           </div>
-          <div className="w-32">
-            <label className="block text-xs font-medium text-gray-500 dark:text-surface-400 mb-1">Code</label>
-            <input
-              type="text"
-              value={subCode}
-              onChange={e => setSubCode(e.target.value)}
-              placeholder="e.g. CSE201"
-              className="input w-full uppercase"
-              required
-            />
-          </div>
-          <button type="submit" disabled={submitting} className="btn-primary gap-1.5 whitespace-nowrap">
+          <ShimmerButton type="submit" disabled={submitting} className="gap-1.5 whitespace-nowrap">
             <Plus className="h-4 w-4" />
             {submitting ? 'Adding...' : 'Add'}
-          </button>
+          </ShimmerButton>
         </form>
       )}
 
@@ -177,38 +167,25 @@ export default function SemesterPage() {
           {userCanContribute && <p className="text-sm text-gray-400 dark:text-surface-500 mt-1">Click &quot;Add Subject&quot; to create one.</p>}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {subjects.map((subj: any) => (
-            <div key={subj.id} className="card group relative">
-              <Link
-                href={`/university/${slug}/${majorId}/${semesterId}/${subj.id}`}
-                className="block"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 font-bold text-xs">
-                    {subj.code}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-gray-900 dark:text-surface-50 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors truncate">
-                      {subj.name}
-                    </h3>
-                    <div className="flex items-center gap-3 mt-0.5 text-xs text-gray-400 dark:text-surface-500">
-                      <span>{subj._count?.materials || 0} materials</span>
-                      {subj.topics?.length > 0 && (
-                        <span>{subj.topics.length} topics</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </Link>
-              <div className="absolute top-3 right-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 justify-items-center">
+          {subjects.map((subj: any, index: number) => (
+            <div key={subj.id} className="relative w-full">
+              <AnimatedFolder
+                title={subj.name}
+                projects={childrenToProjects(subj.previewItems, subj._count?.materials || 0, 'Material')}
+                gradient={FOLDER_GRADIENTS[index % FOLDER_GRADIENTS.length]}
+                subtitle={`${subj._count?.materials || 0} materials`}
+                onFolderClick={() => router.push(`/university/${slug}/${majorId}/${semesterId}/${subj.id}`)}
+                className="w-full"
+              />
+              <div className="absolute top-3 left-3 z-40">
                 <FolderBookmarkButton itemType="SUBJECT" itemId={subj.id} compact />
               </div>
               {userCanDelete && (
                 <button
-                  onClick={() => handleDeleteSubject(subj.id, subj.name)}
+                  onClick={(e) => { e.stopPropagation(); handleDeleteSubject(subj.id, subj.name); }}
                   disabled={deleting === subj.id}
-                  className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-400 dark:text-surface-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
+                  className="absolute top-3 right-3 z-40 p-1.5 rounded-lg text-gray-400 dark:text-surface-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
                   title="Delete subject"
                 >
                   <Trash2 className="h-4 w-4" />

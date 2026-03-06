@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import {
-  User, TrendingUp, FileText, ThumbsUp,
-  Download, Mail, Calendar, Building2, Globe,
+  TrendingUp, FileText, ThumbsUp,
+  Download, Calendar, Building2, Globe,
 } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import MaterialCard from '@/components/material/MaterialCard';
-import CatLoader from '@/components/ui/CatLoader';
+import Loading from '@/components/ui/circle-unique-load';
+import { NotFound } from '@/components/ui/not-found-2';
 
 export default function PublicProfilePage() {
   const params = useParams<{ userId: string }>();
@@ -45,17 +46,11 @@ export default function PublicProfilePage() {
   }, [params.userId]);
 
   if (loading) {
-    return <CatLoader message="Loading profile..." />;
+    return <Loading message="Loading profile..." />;
   }
 
   if (error || !profile) {
-    return (
-      <div className="text-center py-20">
-        <User className="h-12 w-12 mx-auto mb-3 text-gray-300 dark:text-surface-600" />
-        <h2 className="text-lg font-semibold text-gray-700 dark:text-surface-300">User not found</h2>
-        <p className="text-sm text-gray-400 dark:text-surface-500 mt-1">This profile does not exist or has been removed.</p>
-      </div>
-    );
+    return <NotFound code="404" description="This profile does not exist or has been removed." />;
   }
 
   const hasUniversity = !!profile.university;

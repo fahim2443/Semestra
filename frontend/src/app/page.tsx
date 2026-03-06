@@ -8,10 +8,12 @@ import { University, Material } from '@/types';
 import {
   BookOpen, Users, FolderTree, ArrowRight, Search,
   Trophy, Upload, Clock, TrendingUp, FileText, Star,
-  GraduationCap, Building2
+  GraduationCap, Building2, Shield
 } from 'lucide-react';
 import MajorSelectBanner from '@/components/MajorSelectBanner';
-import CatLoader from '@/components/ui/CatLoader';
+import Loading from '@/components/ui/circle-unique-load';
+import { ShimmerLink } from '@/components/ui/shimmer-button';
+import { BackgroundPaths } from '@/components/ui/background-paths';
 
 // ─── Landing page for guests ───────────────────────────────────────────────────
 
@@ -27,29 +29,18 @@ function GuestHome() {
   }, []);
 
   return (
-    <div className="space-y-12">
+    <>
       {/* Hero */}
-      <section className="text-center py-16 sm:py-24">
-        <div className="inline-flex items-center gap-2 rounded-full bg-brand-50 dark:bg-brand-950/60 px-4 py-1.5 text-sm font-medium text-brand-700 dark:text-brand-300 mb-6">
-          <BookOpen className="h-4 w-4" />
-          Academic Material Sharing
-        </div>
-        <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-900 dark:text-surface-50 mb-4">
-          Study smarter with <span className="text-brand-600 dark:text-brand-400">Semestra</span>
-        </h1>
-        <p className="max-w-2xl mx-auto text-lg text-gray-500 dark:text-surface-400">
-          Access lecture notes, question papers, assignments, and more — organized by university, major, semester, and subject. Built by students, for students.
-        </p>
-        <div className="mt-8 flex items-center justify-center gap-3">
-          <Link href="/auth/register" className="btn-primary text-base px-6 py-3">
-            Get Started
-          </Link>
-          <Link href="/search" className="btn-secondary text-base px-6 py-3">
-            Browse Materials
-          </Link>
-        </div>
-      </section>
+      <BackgroundPaths
+        title="Semestra"
+        subtitle="Access lecture notes, question papers, assignments, and more — organized by university, major, semester, and subject."
+        ctaText="Get Started"
+        ctaHref="/auth/register"
+        secondaryText="Browse Materials"
+        secondaryHref="/search"
+      />
 
+      <div className="space-y-12">
       {/* Universities */}
       <section>
         <h2 className="text-2xl font-bold text-gray-900 dark:text-surface-100 mb-6">Universities</h2>
@@ -132,7 +123,8 @@ function GuestHome() {
           </div>
         ))}
       </section>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -146,7 +138,11 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user?.university) return;
+    if (!user?.university) {
+      // Admin without university: still load, just skip university-specific data
+      if (user?.role === 'ADMIN') setLoading(false);
+      return;
+    }
 
     const universityId = user.university.id;
 
@@ -170,6 +166,72 @@ function Dashboard() {
 
   if (!user) return null;
 
+  // Admin without university — show admin-friendly landing
+  if (!user.university && user.role === 'ADMIN') {
+    return (
+      <div className="space-y-8">
+        <section className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-surface-50">
+              Welcome back, {user.displayName}!
+            </h1>
+            <p className="text-gray-500 dark:text-surface-400 mt-1 flex items-center gap-2">
+              <Shield className="h-4 w-4 text-purple-500" />
+              Super Admin
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link href="/admin" className="btn-secondary gap-1.5">
+              <Shield className="h-4 w-4" />
+              Admin Panel
+            </Link>
+            <ShimmerLink href="/universities" className="gap-1.5">
+              <Building2 className="h-4 w-4" />
+              Browse Universities
+            </ShimmerLink>
+          </div>
+        </section>
+
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Link href="/universities" className="card group hover:border-brand-300 dark:hover:border-brand-700 transition-colors">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-brand-50 dark:bg-brand-950/60 flex items-center justify-center">
+                <FolderTree className="h-5 w-5 text-brand-600 dark:text-brand-400" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900 dark:text-surface-100 group-hover:text-brand-600 dark:group-hover:text-brand-400">Browse Universities</h3>
+                <p className="text-xs text-gray-500 dark:text-surface-400">Visit any university group</p>
+              </div>
+            </div>
+          </Link>
+          <Link href="/admin" className="card group hover:border-purple-300 dark:hover:border-purple-700 transition-colors">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-purple-50 dark:bg-purple-950/60 flex items-center justify-center">
+                <Shield className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900 dark:text-surface-100 group-hover:text-purple-600 dark:group-hover:text-purple-400">Admin Panel</h3>
+                <p className="text-xs text-gray-500 dark:text-surface-400">Manage users, reports & requests</p>
+              </div>
+            </div>
+          </Link>
+          <Link href="/search" className="card group hover:border-amber-300 dark:hover:border-amber-700 transition-colors">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 flex items-center justify-center">
+                <Search className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900 dark:text-surface-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">Search Materials</h3>
+                <p className="text-xs text-gray-500 dark:text-surface-400">Find materials across all universities</p>
+              </div>
+            </div>
+          </Link>
+        </section>
+      </div>
+    );
+  }
+
+  // Non-admin without university — prompt to join
   if (!user.university) {
     return (
       <div className="space-y-8">
@@ -179,9 +241,9 @@ function Dashboard() {
           <p className="text-lg text-gray-500 dark:text-surface-400 max-w-md mx-auto mb-6">
             You&apos;re not associated with any university yet. Browse available universities to get started.
           </p>
-          <Link href="/search" className="btn-primary text-base px-6 py-3">
+          <ShimmerLink href="/search" className="text-base px-6 py-3">
             Browse Universities
-          </Link>
+          </ShimmerLink>
         </section>
       </div>
     );
@@ -216,10 +278,10 @@ function Dashboard() {
             <FolderTree className="h-4 w-4" />
             My University
           </Link>
-          <Link href="/search" className="btn-primary gap-1.5">
+          <ShimmerLink href="/search" className="gap-1.5">
             <Search className="h-4 w-4" />
             Find Materials
-          </Link>
+          </ShimmerLink>
         </div>
       </section>
 
@@ -439,7 +501,7 @@ export default function HomePage() {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <CatLoader message="Loading your dashboard..." />;
+    return <Loading />;
   }
 
   return user ? <Dashboard /> : <GuestHome />;

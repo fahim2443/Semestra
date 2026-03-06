@@ -7,7 +7,8 @@ import { api } from '@/lib/api';
 import MaterialCard from '@/components/material/MaterialCard';
 import { Search, SlidersHorizontal, X, Building2, Users, BookOpen, TrendingUp } from 'lucide-react';
 import { MATERIAL_TYPE_LABELS, DIFFICULTY_LABELS } from '@/types';
-import CatLoader from '@/components/ui/CatLoader';
+import Loading from '@/components/ui/circle-unique-load';
+import { ShimmerButton } from '@/components/ui/shimmer-button';
 
 function SearchContent() {
   const searchParams = useSearchParams();
@@ -83,7 +84,7 @@ function SearchContent() {
             onChange={e => setKeyword(e.target.value)}
           />
         </div>
-        <button type="submit" className="btn-primary">Search</button>
+        <ShimmerButton type="submit">Search</ShimmerButton>
         <button type="button" onClick={() => setShowFilters(!showFilters)} className="btn-secondary">
           <SlidersHorizontal className="h-4 w-4" />
         </button>
@@ -221,7 +222,7 @@ function SearchContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<CatLoader message="Preparing search..." />}>
+    <Suspense fallback={<Loading message="Preparing search..." />}>
       <SearchContent />
     </Suspense>
   );

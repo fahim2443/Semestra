@@ -6,6 +6,8 @@ import { api } from '@/lib/api';
 import { useRequireAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { formatFileSize, formatDate, formatRelativeTime } from '@/lib/utils';
+import { ShimmerButton, ShimmerLink } from '@/components/ui/shimmer-button';
+import { GlowButton } from '@/components/ui/shiny-button-1';
 import {
   Download, ThumbsUp, Clock, Star,
   FileText, History, Activity, Trash2, RotateCcw,
@@ -16,7 +18,8 @@ import {
   MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, DIFFICULTY_LABELS, Comment,
   REPORT_REASON_LABELS, ReportReason,
 } from '@/types';
-import CatLoader from '@/components/ui/CatLoader';
+import Loading from '@/components/ui/circle-unique-load';
+import { NotFound } from '@/components/ui/not-found-2';
 
 export default function MaterialDetailPage() {
   const params = useParams<{
@@ -197,8 +200,8 @@ export default function MaterialDetailPage() {
     }
   };
 
-  if (loading) return <CatLoader message="Loading material..." />;
-  if (!material) return <div className="text-center py-20 text-gray-500 dark:text-surface-400">Material not found</div>;
+  if (loading) return <Loading message="Loading material..." />;
+  if (!material) return <NotFound code="404" description="Material not found or may have been removed." />;
 
   const sub = material.subject;
   const uni = sub?.semester?.major?.university;
@@ -306,12 +309,12 @@ export default function MaterialDetailPage() {
           <div className="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-lg p-4 max-w-md mx-auto">
             <p className="text-amber-800 dark:text-amber-200 font-medium">Verify your email to access materials</p>
             <p className="text-amber-600 dark:text-amber-400 text-sm mt-1">You can browse the university structure, but downloading, viewing, and upvoting materials requires email verification.</p>
-            <a
+            <ShimmerLink
               href={`/auth/verify?userId=${user.id}&email=${encodeURIComponent(user.email)}`}
-              className="btn-primary mt-4 inline-block"
+              className="mt-4 inline-flex"
             >
               Verify Email
-            </a>
+            </ShimmerLink>
           </div>
         </div>
       </div>
@@ -402,10 +405,10 @@ export default function MaterialDetailPage() {
             <Eye className="h-4 w-4" />
             View
           </a>
-          <button onClick={handleDownload} className="btn-primary gap-1.5">
+          <GlowButton onClick={handleDownload}>
             <Download className="h-4 w-4" />
             Download
-          </button>
+          </GlowButton>
           {user && material.uploaderId !== user.id && (
             <button
               onClick={() => { setShowReportModal(true); setReportSuccess(false); }}

@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { Instagram, Facebook, Mail, Github } from 'lucide-react';
 
@@ -86,9 +85,6 @@ export default function Footer() {
               Quick Links
             </p>
             <nav className="flex flex-col gap-2 text-xs text-surface-500 dark:text-surface-400">
-              <Link href="/about" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors w-fit">
-                About
-              </Link>
               <Link href="/universities" className="hover:text-surface-900 dark:hover:text-surface-100 transition-colors w-fit">
                 Universities
               </Link>
@@ -110,35 +106,6 @@ export default function Footer() {
             </nav>
           </div>
 
-          {/* About the Developer */}
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-surface-400 dark:text-surface-500 mb-3">
-              About the Developer
-            </p>
-            <div className="flex items-start gap-3">
-              <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-xl border border-surface-200 dark:border-surface-700">
-                <Image
-                  src="/Fahim.png"
-                  alt="Fahim — Head of Developer, Velox Studio"
-                  fill
-                  className="object-cover"
-                />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-surface-800 dark:text-surface-200">Fahim</p>
-                <p className="mt-0.5 text-xs text-surface-500 dark:text-surface-400 leading-relaxed">
-                  Head of Developer<br />
-                  <a href="https://veloxstudio.tech/" target="_blank" rel="noopener noreferrer" className="font-medium text-brand-500 hover:text-brand-600 transition-colors">Velox Studio</a>
-                </p>
-                <Link
-                  href="/about"
-                  className="mt-2 inline-flex items-center gap-1 text-xs text-brand-500 hover:text-brand-600 transition-colors"
-                >
-                  View profile →
-                </Link>
-              </div>
-            </div>
-          </div>
 
         </div>
 

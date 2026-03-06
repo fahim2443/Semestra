@@ -4,6 +4,7 @@ import { useState, useRef, useCallback } from 'react';
 import { api } from '@/lib/api';
 import { MaterialType, ExamType, DifficultyLevel, MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, DIFFICULTY_LABELS } from '@/types';
 import { Upload, X, FileText, Trash2, Files, CheckSquare, Square } from 'lucide-react';
+import { ShimmerButton } from '@/components/ui/shimmer-button';
 
 interface UploadFormProps {
   subjectId: string;
@@ -495,10 +496,10 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose, init
             <span className="text-sm text-gray-700 dark:text-surface-300">Mark as important chapter material</span>
           </label>
 
-          <button
+          <ShimmerButton
             type="submit"
             disabled={loading}
-            className="btn-primary w-full"
+            className="w-full"
           >
             {loading ? (
               <span className="flex items-center gap-2 justify-center">
@@ -510,7 +511,7 @@ export default function UploadForm({ subjectId, topics, onSuccess, onClose, init
             ) : (
               'Upload Material'
             )}
-          </button>
+          </ShimmerButton>
         </form>
       </div>
     </div>

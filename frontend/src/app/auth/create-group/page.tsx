@@ -8,6 +8,7 @@ import { Building2, ArrowLeft, Globe, Lock, Search, ChevronDown, Info } from 'lu
 import { api } from '@/lib/api';
 import { PredefinedUniversity } from '@/types';
 import BrandLogo from '@/components/BrandLogo';
+import { ShimmerLink } from '@/components/ui/shimmer-button';
 
 function CreateGroupForm() {
   const router = useRouter();
@@ -132,9 +133,9 @@ function CreateGroupForm() {
       <div className="flex min-h-[70vh] items-center justify-center">
         <div className="text-center space-y-4">
           <p className="text-gray-500 dark:text-surface-400">No email provided. Please start from the registration page.</p>
-          <Link href="/auth/register" className="btn-primary inline-flex">
+          <ShimmerLink href="/auth/register" className="inline-flex">
             Go to Register
-          </Link>
+          </ShimmerLink>
         </div>
       </div>
     );

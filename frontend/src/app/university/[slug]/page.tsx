@@ -8,7 +8,10 @@ import { useRequireAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { FolderTree, BookOpen, Trophy, Plus, X, Lock, Trash2, ArrowRight, ArrowLeft, Sparkles, GraduationCap, CalendarDays, FileText } from 'lucide-react';
 import { canContributeToUniversity, canDelete } from '@/lib/permissions';
-import CatLoader from '@/components/ui/CatLoader';
+import { ShimmerButton, ShimmerLink } from '@/components/ui/shimmer-button';
+import AnimatedFolder, { FOLDER_GRADIENTS, childrenToProjects } from '@/components/ui/3d-folder';
+import Loading from '@/components/ui/circle-unique-load';
+import { NotFound } from '@/components/ui/not-found-2';
 
 export default function UniversityPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -104,7 +107,7 @@ export default function UniversityPage() {
         semesterNumber: parseInt(setupSemesterNumber),
         semesterName: setupSemesterName.trim() || undefined,
         subjectName: setupSubjectName.trim(),
-        subjectCode: setupSubjectCode.trim().toUpperCase(),
+        subjectCode: setupSubjectCode.trim().toUpperCase() || undefined,
       });
       // Navigate to the newly created subject page
       router.push(`/university/${slug}/${result.major.id}/${result.semester.id}/${result.subject.id}`);
@@ -116,7 +119,7 @@ export default function UniversityPage() {
   };
 
   if (loading) {
-    return <CatLoader message="Loading university..." />;
+    return <Loading message="Loading university..." />;
   }
 
   if (!university) {
@@ -129,9 +132,9 @@ export default function UniversityPage() {
             This university is only accessible to its students.
           </p>
           {!user ? (
-            <Link href="/auth/login" className="btn-primary">
+            <ShimmerLink href="/auth/login">
               Log in with your university email
-            </Link>
+            </ShimmerLink>
           ) : (
             <p className="text-sm text-gray-400 dark:text-surface-500">
               Your account is not associated with this university.
@@ -140,7 +143,7 @@ export default function UniversityPage() {
         </div>
       );
     }
-    return <div className="text-center py-20 text-gray-500 dark:text-surface-400">University not found</div>;
+    return <NotFound code="404" description="University not found or may have been removed." />;
   }
 
   return (
@@ -201,10 +204,10 @@ export default function UniversityPage() {
               required
             />
           </div>
-          <button type="submit" disabled={submitting} className="btn-primary gap-1.5 whitespace-nowrap">
+          <ShimmerButton type="submit" disabled={submitting} className="gap-1.5 whitespace-nowrap">
             <Plus className="h-4 w-4" />
             {submitting ? 'Adding...' : 'Add'}
-          </button>
+          </ShimmerButton>
         </form>
       )}
 
@@ -222,13 +225,13 @@ export default function UniversityPage() {
                 No structure created yet. Set up your first major, semester, and subject to start uploading materials.
               </p>
             </div>
-            <button
+            <ShimmerButton
               onClick={() => { setShowSetupWizard(true); setSetupStep(1); }}
-              className="btn-primary gap-2 mx-auto"
+              className="gap-2 mx-auto"
             >
               <Plus className="h-4 w-4" />
               Get Started
-            </button>
+            </ShimmerButton>
           </div>
         ) : showSetupWizard ? (
           <div className="card max-w-lg mx-auto">
@@ -294,13 +297,13 @@ export default function UniversityPage() {
                     className="input w-full uppercase"
                   />
                 </div>
-                <button
+                <ShimmerButton
                   onClick={() => { if (setupMajorName.trim() && setupMajorCode.trim()) setSetupStep(2); }}
                   disabled={!setupMajorName.trim() || !setupMajorCode.trim()}
-                  className="btn-primary w-full gap-2"
+                  className="w-full gap-2"
                 >
                   Next: Semester <ArrowRight className="h-4 w-4" />
-                </button>
+                </ShimmerButton>
               </div>
             )}
 
@@ -341,13 +344,13 @@ export default function UniversityPage() {
                   <button onClick={() => setSetupStep(1)} className="btn-secondary flex-1 gap-2">
                     <ArrowLeft className="h-4 w-4" /> Back
                   </button>
-                  <button
+                  <ShimmerButton
                     onClick={() => { if (setupSemesterNumber) setSetupStep(3); }}
                     disabled={!setupSemesterNumber}
-                    className="btn-primary flex-1 gap-2"
+                    className="flex-1 gap-2"
                   >
                     Next: Subject <ArrowRight className="h-4 w-4" />
-                  </button>
+                  </ShimmerButton>
                 </div>
               </div>
             )}
@@ -373,22 +376,11 @@ export default function UniversityPage() {
                     autoFocus
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-surface-400 mb-1">Subject Code</label>
-                  <input
-                    type="text"
-                    value={setupSubjectCode}
-                    onChange={e => setSetupSubjectCode(e.target.value)}
-                    placeholder="e.g. CSE201"
-                    className="input w-full uppercase"
-                  />
-                </div>
-
                 {/* Summary */}
                 <div className="bg-brand-50 dark:bg-brand-950/40 rounded-lg p-3 text-sm space-y-1">
                   <p className="font-medium text-brand-800 dark:text-brand-200">Summary</p>
                   <p className="text-brand-600 dark:text-brand-400">
-                    {setupMajorCode} {setupMajorName} → Semester {setupSemesterNumber}{setupSemesterName ? ` (${setupSemesterName})` : ''} → {setupSubjectCode} {setupSubjectName}
+                    {setupMajorCode} {setupMajorName} → Semester {setupSemesterNumber}{setupSemesterName ? ` (${setupSemesterName})` : ''} → {setupSubjectName}
                   </p>
                 </div>
 
@@ -396,10 +388,10 @@ export default function UniversityPage() {
                   <button onClick={() => setSetupStep(2)} className="btn-secondary flex-1 gap-2">
                     <ArrowLeft className="h-4 w-4" /> Back
                   </button>
-                  <button
+                  <ShimmerButton
                     onClick={handleSetupSubmit}
-                    disabled={!setupSubjectName.trim() || !setupSubjectCode.trim() || setupSubmitting}
-                    className="btn-primary flex-1 gap-2"
+                    disabled={!setupSubjectName.trim() || setupSubmitting}
+                    className="flex-1 gap-2"
                   >
                     {setupSubmitting ? (
                       <>
@@ -412,7 +404,7 @@ export default function UniversityPage() {
                         Create & Upload
                       </>
                     )}
-                  </button>
+                  </ShimmerButton>
                 </div>
               </div>
             )}
@@ -423,29 +415,22 @@ export default function UniversityPage() {
           </div>
         )
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {university.majors.map((major: any) => (
-            <div key={major.id} className="card group relative">
-              <Link href={`/university/${slug}/${major.id}`} className="block">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 font-bold text-sm">
-                    {major.code}
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-900 dark:text-surface-50 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
-                      {major.name}
-                    </h3>
-                    <p className="text-xs text-gray-400 dark:text-surface-500 mt-0.5">
-                      {major._count?.semesters || 0} semesters
-                    </p>
-                  </div>
-                </div>
-              </Link>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 justify-items-center">
+          {university.majors.map((major: any, index: number) => (
+            <div key={major.id} className="relative w-full">
+              <AnimatedFolder
+                title={major.name}
+                projects={childrenToProjects(major.previewItems, major._count?.semesters || 0, 'Semester')}
+                gradient={FOLDER_GRADIENTS[index % FOLDER_GRADIENTS.length]}
+                subtitle={`${major._count?.semesters || 0} semesters`}
+                onFolderClick={() => router.push(`/university/${slug}/${major.id}`)}
+                className="w-full"
+              />
               {userCanDelete && (
                 <button
-                  onClick={() => handleDeleteMajor(major.id, major.name)}
+                  onClick={(e) => { e.stopPropagation(); handleDeleteMajor(major.id, major.name); }}
                   disabled={deleting === major.id}
-                  className="absolute top-3 right-3 p-1.5 rounded-lg text-gray-400 dark:text-surface-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
+                  className="absolute top-3 right-3 z-40 p-1.5 rounded-lg text-gray-400 dark:text-surface-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
                   title="Delete major"
                 >
                   <Trash2 className="h-4 w-4" />

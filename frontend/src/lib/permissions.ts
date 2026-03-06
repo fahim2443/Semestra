@@ -20,7 +20,9 @@ export function hasUniversity(user: User | null | undefined): boolean {
 
 /** User can create structure (majors, semesters, subjects) and upload materials. */
 export function canContribute(user: User | null | undefined): boolean {
-  return !!user && !!user.university && user.isVerified;
+  if (!user || !user.isVerified) return false;
+  if (user.role === 'ADMIN') return true; // Admin can contribute to any university
+  return !!user.university;
 }
 
 /** User can delete files and structure folders. */
@@ -44,9 +46,11 @@ export function canManageUniversity(user: User | null | undefined): boolean {
   return !!user && user.role === 'ADMIN';
 }
 
-/** Check if the user belongs to the given university. */
+/** Check if the user belongs to the given university. ADMIN belongs to all universities. */
 export function belongsToUniversity(user: User | null | undefined, universityId: string): boolean {
-  return !!user && user.university?.id === universityId;
+  if (!user) return false;
+  if (user.role === 'ADMIN') return true;
+  return user.university?.id === universityId;
 }
 
 /** User can create/upload within a specific university. */
