@@ -13,6 +13,7 @@ import {
 import { MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, MaterialType, ExamType, MaterialRequest } from '@/types';
 import { canContributeToUniversity, canUploadToMajor } from '@/lib/permissions';
 import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
+import { GlowButton } from '@/components/ui/shiny-button-1';
 import { ShimmerButton } from '@/components/ui/shimmer-button';
 import Loading from '@/components/ui/circle-unique-load';
 import { NotFound } from '@/components/ui/not-found-2';
@@ -260,15 +261,14 @@ export default function SubjectPage() {
         </div>
         <div className="flex items-center gap-2">
           {user?.isVerified && (
-            <button
+            <GlowButton
               onClick={handleDownloadSubject}
               disabled={downloading || (subject._count?.materials || 0) === 0}
-              title="Download all materials in this subject"
-              className="btn-secondary gap-1.5"
+              className="gap-1.5"
             >
               <Download className="h-4 w-4" />
               {downloading ? 'Downloading...' : 'Download'}
-            </button>
+            </GlowButton>
           )}
           {userCanUpload && (
             <ShimmerButton onClick={() => setShowUpload(true)} className="gap-1.5">
