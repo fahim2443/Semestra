@@ -30,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const retryTimerRef = useRef<number | null>(null);
   const retryCountRef = useRef(0);
+  const authEventSeqRef = useRef(0);
   const isTransientError = (status?: number) => [429, 500, 502, 503, 504].includes(status || 0);
   const isAuthFailure = (status?: number) => status === 401 || status === 403;
 
@@ -114,6 +115,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Listen for auth changes (login, logout, token refresh)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
+      const eventSeq = ++authEventSeqRef.current;
+
       if (s?.access_token) {
         setSession(s);
         loadProfile(s.access_token);
@@ -130,6 +133,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Some auth events can briefly emit a null session while storage catches up.
       // Re-check persisted session once before clearing user state to avoid redirect loops.
       void supabase.auth.getSession().then(({ data: { session: latestSession } }) => {
+        // Ignore stale async results from older auth events.
+        if (eventSeq !== authEventSeqRef.current) return;
+
         if (latestSession?.access_token) {
           setSession(latestSession);
           loadProfile(latestSession.access_token);
@@ -244,16 +250,20 @@ export function useRequireAuth() {
 
     // Add a short grace period and re-check persisted session to avoid
     // transient login loops caused by brief null-session events.
+    let cancelled = false;
+
     redirectTimerRef.current = window.setTimeout(async () => {
+      if (cancelled) return;
       redirectTimerRef.current = null;
       const supabase = createSupabaseClient();
       const { data: { session: latestSession } } = await supabase.auth.getSession();
-      if (!latestSession) {
+      if (!latestSession && !cancelled) {
         router.replace(`/auth/login?redirect=${encodeURIComponent(pathname)}`);
       }
     }, 1200);
 
     return () => {
+      cancelled = true;
       if (redirectTimerRef.current) {
         window.clearTimeout(redirectTimerRef.current);
         redirectTimerRef.current = null;
