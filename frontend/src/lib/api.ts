@@ -1,6 +1,18 @@
 import { createSupabaseClient } from './supabase';
 
-const API_BASE = '/api';
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim() || '';
+const API_BASE = (() => {
+  if (!configuredApiUrl) return '/api';
+  const normalized = configuredApiUrl.replace(/\/+$/, '');
+  return normalized.endsWith('/api') ? normalized : `${normalized}/api`;
+})();
+
+const BACKEND_BASE = (() => {
+  if (!configuredApiUrl) return 'http://localhost:4000';
+  const normalized = configuredApiUrl.replace(/\/+$/, '');
+  return normalized.endsWith('/api') ? normalized.slice(0, -4) : normalized;
+})();
+
 let refreshPromise: Promise<string | null> | null = null;
 
 async function refreshAccessToken(): Promise<string | null> {
@@ -437,8 +449,7 @@ export const api = {
       const supabase = createSupabaseClient();
       const { data: { session } } = await supabase.auth.getSession();
       const token = session?.access_token;
-      const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-      const res = await fetch(`${backendUrl}/api/assignment/questions`, {
+      const res = await fetch(`${BACKEND_BASE}/api/assignment/questions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -471,11 +482,10 @@ export const api = {
       const supabase = createSupabaseClient();
       const { data: { session } } = await supabase.auth.getSession();
       const token = session?.access_token;
-      const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 180_000);
       try {
-        const res = await fetch(`${backendUrl}/api/assignment/generate`, {
+        const res = await fetch(`${BACKEND_BASE}/api/assignment/generate`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

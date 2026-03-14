@@ -29,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const isTransientError = (status?: number) => [429, 500, 502, 503, 504].includes(status || 0);
+  const isAuthFailure = (status?: number) => status === 401 || status === 403;
 
   // Load profile from backend using Supabase access token
   const loadProfile = async (accessToken: string) => {
@@ -39,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const status = typeof err?.status === 'number' ? err.status : undefined;
 
       // If 401 (not 429/rate-limited), the token might be expired – try refreshing once
-      if (status === 401 || err?.message?.includes('expired')) {
+      if (isAuthFailure(status) || err?.message?.includes('expired')) {
         try {
           const { data: { session: refreshed } } = await supabase.auth.refreshSession();
           if (refreshed?.access_token) {
@@ -52,11 +53,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Refresh also failed — genuinely logged out
         }
       }
+
       // Don't clear user on transient errors (429, 500, 503) — keep existing session
-      if (isTransientError(status)) {
+      if (typeof status !== 'number' || isTransientError(status)) {
         console.warn('Profile load transient error, keeping existing session:', status);
         return;
       }
+
+      // For non-auth backend responses (e.g. 404 from wrong API base),
+      // keep existing session and avoid forced logout loops.
+      if (!isAuthFailure(status)) {
+        console.warn('Profile load non-auth error, keeping existing session:', status);
+        return;
+      }
+
       setUser(null);
     }
   };

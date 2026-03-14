@@ -50,14 +50,33 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
   contentSecurityPolicy: false,
 }));
+
+const normalizeOrigin = (value: string): string | null => {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return trimmed.replace(/\/+$/, '');
+  }
+};
+
 // Parse CORS origins (comma-separated for multiple domains)
-const allowedOrigins = config.frontendUrl.split(',').map(s => s.trim()).filter(Boolean);
+const allowedOrigins = Array.from(
+  new Set(
+    config.frontendUrl
+      .split(',')
+      .map(normalizeOrigin)
+      .filter((origin): origin is string => Boolean(origin))
+  )
+);
 
 app.use(cors({
   origin: (origin, callback) => {
     // Allow requests with no origin (mobile apps, curl, server-to-server)
     if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin)) return callback(null, true);
+    const normalizedOrigin = normalizeOrigin(origin) || origin;
+    if (allowedOrigins.includes(normalizedOrigin)) return callback(null, true);
     callback(new Error('Not allowed by CORS'));
   },
   credentials: true,
