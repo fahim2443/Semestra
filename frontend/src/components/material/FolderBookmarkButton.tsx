@@ -54,7 +54,11 @@ export default function FolderBookmarkButton({ itemType, itemId, compact = false
       setIsBookmarked(res.bookmarked);
       setActiveCollectionId(res.bookmarked ? (collectionId ?? null) : null);
     } catch (err: any) {
-      console.error(err);
+      const status = typeof err?.status === 'number' ? err.status : undefined;
+      // 401/403 can happen briefly during session refresh; avoid noisy console spam.
+      if (status !== 401 && status !== 403) {
+        console.error(err);
+      }
     } finally {
       setToggling(false);
       setShowPicker(false);

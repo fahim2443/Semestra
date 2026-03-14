@@ -40,7 +40,12 @@ export default function SemesterPage() {
       const semester = sems.find((x: any) => x.id === semesterId);
       setMeta({ university: uni, major, semester });
       setSubjects(subs);
-    }).catch(console.error)
+    }).catch((err) => {
+      const status = typeof err?.status === 'number' ? err.status : undefined;
+      if (status !== 401 && status !== 403) {
+        console.error(err);
+      }
+    })
       .finally(() => setLoading(false));
   };
 
