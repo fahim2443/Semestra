@@ -132,8 +132,23 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     };
 
     next();
-  } catch (error) {
-    res.status(401).json({ error: 'Invalid or expired token' });
+  } catch (error: any) {
+    // Distinguish auth errors from infrastructure errors (DB, network)
+    // Auth errors → 401 so client knows token is bad
+    // Infrastructure errors → 503 so client retains session and retries later
+    const isAuthError =
+      error?.message?.includes('expired') ||
+      error?.message?.includes('invalid') ||
+      error?.message?.includes('jwt') ||
+      error?.message?.includes('token') ||
+      error?.code === 'PGRST301';
+
+    if (isAuthError) {
+      res.status(401).json({ error: 'Invalid or expired token' });
+    } else {
+      console.error('Auth middleware infrastructure error:', error?.message || error);
+      res.status(503).json({ error: 'Service temporarily unavailable' });
+    }
   }
 };
 

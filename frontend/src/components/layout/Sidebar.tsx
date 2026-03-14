@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import {
   Home, Search, University, Trophy, Shield, User,
   Bookmark, FolderOpen,
-  ChevronDown, Settings, X, BookMarked, Pin, PinOff, HardDrive,
+  ChevronDown, Settings, X, BookMarked, Pin, PinOff, HardDrive, PenTool,
 } from 'lucide-react';
 
 interface Collection {
@@ -26,6 +26,7 @@ function NavItem({
   active,
   onClick,
   badge,
+  newTab,
 }: {
   href: string;
   icon: React.ElementType;
@@ -34,11 +35,13 @@ function NavItem({
   active: boolean;
   onClick?: () => void;
   badge?: number;
+  newTab?: boolean;
 }) {
   return (
     <Link
       href={href}
       onClick={onClick}
+      {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all group relative ${
         active
           ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
@@ -165,6 +168,9 @@ export default function Sidebar() {
           <NavItem href="/universities" icon={University} label="Universities" expanded={isExpanded} active={pathname === '/universities'} onClick={() => setOpen(false)} />
           {user && (
             <NavItem href="/leaderboard" icon={Trophy} label="Leaderboard" expanded={isExpanded} active={isActive('/leaderboard')} onClick={() => setOpen(false)} />
+          )}
+          {user && (
+            <NavItem href="/assignment" icon={PenTool} label="Assignment AI" expanded={isExpanded} active={isActive('/assignment')} onClick={() => setOpen(false)} newTab />
           )}
           {user?.role === 'ADMIN' && (
             <NavItem href="/admin" icon={Shield} label="Admin Panel" expanded={isExpanded} active={isActive('/admin')} onClick={() => setOpen(false)} />

@@ -41,4 +41,8 @@ export const config = {
   },
 
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
+
+  openrouter: {
+    apiKey: process.env.OPENROUTER_API_KEY || '',
+  },
 };

@@ -39,6 +39,7 @@ import commentRoutes from './routes/comment';
 import reportRoutes from './routes/report';
 import notificationRoutes from './routes/notification';
 import adminRequestRoutes from './routes/adminRequest';
+import assignmentRoutes from './routes/assignment';
 
 const app = express();
 
@@ -133,6 +134,7 @@ app.use('/api/comments', commentRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin-requests', adminRequestRoutes);
+app.use('/api/assignment', assignmentRoutes);
 
 // ─── Error Handling ────────────────────────────────────────────────
 

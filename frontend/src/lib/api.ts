@@ -412,4 +412,74 @@ export const api = {
         body: JSON.stringify(data),
       }),
   },
+
+  // Assignment Generator — calls backend directly to bypass Next.js proxy timeout
+  assignment: {
+    getQuestions: async (subject: string, topic: string, templateType: string) => {
+      const supabase = createSupabaseClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+      const res = await fetch(`${backendUrl}/api/assignment/questions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ subject, topic, templateType }),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({ error: 'Request failed' }));
+        const err: any = new Error(error.message || error.error || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return res.json() as Promise<{ questions: string[] }>;
+    },
+
+    generate: async (data: {
+      subject: string;
+      topic: string;
+      academicLevel: string;
+      wordCount: number;
+      citationStyle: string;
+      language: string;
+      templateType: string;
+      customSections?: string[];
+      teacherInstructions: string;
+      questionAnswers: string;
+      deadline?: string;
+    }) => {
+      const supabase = createSupabaseClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 180_000);
+      try {
+        const res = await fetch(`${backendUrl}/api/assignment/generate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(data),
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          const error = await res.json().catch(() => ({ error: 'Request failed' }));
+          const err: any = new Error(error.message || error.error || `HTTP ${res.status}`);
+          err.status = res.status;
+          throw err;
+        }
+        return res.json() as Promise<{
+          raw: string;
+          humanized: string;
+          metadata: { wordCount: number; generatedAt: string; sections: string[] };
+        }>;
+      } finally {
+        clearTimeout(timeout);
+      }
+    },
+  },
 };
