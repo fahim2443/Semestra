@@ -10,6 +10,15 @@ import { ShimmerButton } from '@/components/ui/shimmer-button';
 
 const AUTH_PARAM_KEYS = ['code', 'state', 'error', 'error_description'];
 
+function isPkceCodeVerifierMissingError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const maybeError = error as { name?: string; message?: string };
+  return (
+    maybeError.name === 'AuthPKCECodeVerifierMissingError' ||
+    /code verifier not found/i.test(maybeError.message || '')
+  );
+}
+
 function clearAuthParamsFromUrl() {
   if (typeof window === 'undefined') return;
   const url = new URL(window.location.href);
@@ -84,6 +93,19 @@ export default function AuthCallbackPage() {
         for (let attempt = 0; attempt < 5; attempt++) {
           const { data: { session }, error: sessionError } = await supabase.auth.getSession();
           if (sessionError) {
+            if (isPkceCodeVerifierMissingError(sessionError)) {
+              clearAuthParamsFromUrl();
+
+              // PKCE code can be consumed by a parallel init path; wait briefly for persisted session.
+              if (attempt < 4) {
+                await new Promise(r => setTimeout(r, 500));
+                continue;
+              }
+
+              setError('Sign in link expired or already used. Please log in again.');
+              return;
+            }
+
             setError(sessionError.message);
             return;
           }

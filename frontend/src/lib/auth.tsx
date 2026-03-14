@@ -31,6 +31,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const retryTimerRef = useRef<number | null>(null);
   const retryCountRef = useRef(0);
   const authEventSeqRef = useRef(0);
+  const inFlightProfileRef = useRef<Promise<void> | null>(null);
+  const inFlightProfileTokenRef = useRef<string | null>(null);
+  const lastProfileTokenRef = useRef<string | null>(null);
+  const lastProfileLoadedAtRef = useRef(0);
+  const PROFILE_DEDUPE_WINDOW_MS = 5000;
   const isTransientError = (status?: number) => [429, 500, 502, 503, 504].includes(status || 0);
   const isAuthFailure = (status?: number) => status === 401 || status === 403;
 
@@ -49,56 +54,91 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, 1500);
   };
 
-  // Load profile from backend using Supabase access token
-  const loadProfile = async (accessToken: string) => {
-    try {
-      const profile = await api.auth.getProfile(accessToken);
-      retryCountRef.current = 0;
-      setUser(profile);
-    } catch (err: any) {
-      const status = typeof err?.status === 'number' ? err.status : undefined;
+  // Load profile from backend using Supabase access token.
+  // Dedupes same-token requests that happen in quick bursts from auth state events.
+  const loadProfile = async (accessToken: string, options: { force?: boolean } = {}) => {
+    const force = Boolean(options.force);
 
-      // If 401 (not 429/rate-limited), the token might be expired – try refreshing once
-      if (isAuthFailure(status) || err?.message?.includes('expired')) {
-        try {
-          const { data: { session: refreshed } } = await supabase.auth.refreshSession();
-          if (refreshed?.access_token) {
-            const profile = await api.auth.getProfile(refreshed.access_token);
-            retryCountRef.current = 0;
-            setSession(refreshed);
-            setUser(profile);
+    if (!force) {
+      if (inFlightProfileRef.current && inFlightProfileTokenRef.current === accessToken) {
+        return inFlightProfileRef.current;
+      }
+
+      const recentlyLoadedSameToken =
+        lastProfileTokenRef.current === accessToken &&
+        Date.now() - lastProfileLoadedAtRef.current < PROFILE_DEDUPE_WINDOW_MS;
+
+      if (recentlyLoadedSameToken) {
+        return;
+      }
+    }
+
+    const run = (async () => {
+      try {
+        const profile = await api.auth.getProfile(accessToken);
+        retryCountRef.current = 0;
+        lastProfileTokenRef.current = accessToken;
+        lastProfileLoadedAtRef.current = Date.now();
+        setUser(profile);
+      } catch (err: any) {
+        const status = typeof err?.status === 'number' ? err.status : undefined;
+
+        // If 401 (not 429/rate-limited), the token might be expired – try refreshing once
+        if (isAuthFailure(status) || err?.message?.includes('expired')) {
+          try {
+            const { data: { session: refreshed } } = await supabase.auth.refreshSession();
+            if (refreshed?.access_token) {
+              const profile = await api.auth.getProfile(refreshed.access_token);
+              retryCountRef.current = 0;
+              lastProfileTokenRef.current = refreshed.access_token;
+              lastProfileLoadedAtRef.current = Date.now();
+              setSession(refreshed);
+              setUser(profile);
+              return;
+            }
+          } catch {
+            // Refresh also failed — genuinely logged out
+          }
+
+          // If local session still exists, treat this as transient and retry later
+          const { data: { session: currentSession } } = await supabase.auth.getSession();
+          if (currentSession?.access_token) {
+            setSession(currentSession);
+            console.warn('Profile check returned auth failure but session still exists. Retrying...');
+            scheduleProfileRetry();
             return;
           }
-        } catch {
-          // Refresh also failed — genuinely logged out
         }
 
-        // If local session still exists, treat this as transient and retry later
-        const { data: { session: currentSession } } = await supabase.auth.getSession();
-        if (currentSession?.access_token) {
-          setSession(currentSession);
-          console.warn('Profile check returned auth failure but session still exists. Retrying...');
+        // Don't clear user on transient errors (429, 500, 503) — keep existing session
+        if (typeof status !== 'number' || isTransientError(status)) {
+          console.warn('Profile load transient error, keeping existing session:', status);
           scheduleProfileRetry();
           return;
         }
-      }
 
-      // Don't clear user on transient errors (429, 500, 503) — keep existing session
-      if (typeof status !== 'number' || isTransientError(status)) {
-        console.warn('Profile load transient error, keeping existing session:', status);
-        scheduleProfileRetry();
-        return;
-      }
+        // For non-auth backend responses (e.g. 404 from wrong API base),
+        // keep existing session and avoid forced logout loops.
+        if (!isAuthFailure(status)) {
+          console.warn('Profile load non-auth error, keeping existing session:', status);
+          scheduleProfileRetry();
+          return;
+        }
 
-      // For non-auth backend responses (e.g. 404 from wrong API base),
-      // keep existing session and avoid forced logout loops.
-      if (!isAuthFailure(status)) {
-        console.warn('Profile load non-auth error, keeping existing session:', status);
-        scheduleProfileRetry();
-        return;
+        setUser(null);
       }
+    })();
 
-      setUser(null);
+    inFlightProfileRef.current = run;
+    inFlightProfileTokenRef.current = accessToken;
+
+    try {
+      await run;
+    } finally {
+      if (inFlightProfileRef.current === run) {
+        inFlightProfileRef.current = null;
+        inFlightProfileTokenRef.current = null;
+      }
     }
   };
 
@@ -210,7 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = async () => {
     if (session?.access_token) {
-      await loadProfile(session.access_token);
+      await loadProfile(session.access_token, { force: true });
     }
   };
 

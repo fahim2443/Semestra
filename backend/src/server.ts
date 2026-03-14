@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Request } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -87,16 +87,58 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
+const normalizeRateLimitPath = (value: string): string => {
+  const trimmed = value.trim();
+  if (!trimmed) return '/';
+
+  const withLeadingSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  const withoutTrailingSlash = withLeadingSlash.replace(/\/+$/, '');
+  return withoutTrailingSlash || '/';
+};
+
+const getRateLimitPath = (req: Request): string => {
+  const rawPath = (req.originalUrl || req.url || req.path || '').split('?')[0];
+  const normalized = normalizeRateLimitPath(rawPath);
+  const withoutApiPrefix = normalized.replace(/^\/api(?=\/|$)/, '');
+  return withoutApiPrefix || '/';
+};
+
+const firstHeaderValue = (value: string | string[] | undefined): string | null => {
+  if (Array.isArray(value)) {
+    return value[0]?.trim() || null;
+  }
+  if (typeof value === 'string') {
+    const first = value.split(',')[0]?.trim();
+    return first || null;
+  }
+  return null;
+};
+
+const resolveClientIp = (req: Request): string => {
+  const ipFromHeaders =
+    firstHeaderValue(req.headers['x-nf-client-connection-ip']) ||
+    firstHeaderValue(req.headers['cf-connecting-ip']) ||
+    firstHeaderValue(req.headers['x-real-ip']) ||
+    firstHeaderValue(req.headers['x-forwarded-for']);
+
+  return ipFromHeaders || req.ip || req.socket.remoteAddress || '127.0.0.1';
+};
+
 // Rate limiting — generous for normal usage, Supabase handles actual auth throttling
 const limiter = rateLimit({
   windowMs: config.rateLimit.windowMs,
   max: config.rateLimit.max,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) =>
-    req.path === '/health' ||
-    req.path.startsWith('/auth/profile') ||
-    req.path.startsWith('/auth/check-domain'),
+  skip: (req) => {
+    const path = getRateLimitPath(req);
+    return (
+      path === '/health' ||
+      path.startsWith('/auth/profile') ||
+      path.startsWith('/auth/check-domain')
+    );
+  },
+  keyGenerator: (req) => resolveClientIp(req),
   message: { error: 'Too many requests, please try again later.' },
 });
 app.use('/api/', limiter);

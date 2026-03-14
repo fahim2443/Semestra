@@ -14,6 +14,9 @@ const BACKEND_BASE = (() => {
 })();
 
 let refreshPromise: Promise<string | null> | null = null;
+let universitiesListPromise: Promise<any[]> | null = null;
+let universitiesListCache: { data: any[]; expiresAt: number } | null = null;
+const UNIVERSITIES_LIST_CACHE_TTL_MS = 10000;
 
 async function refreshAccessToken(): Promise<string | null> {
   if (typeof window === 'undefined') return null;
@@ -86,6 +89,29 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
   return res.json();
 }
 
+async function getUniversitiesList(): Promise<any[]> {
+  const now = Date.now();
+  if (universitiesListCache && universitiesListCache.expiresAt > now) {
+    return universitiesListCache.data;
+  }
+
+  if (!universitiesListPromise) {
+    universitiesListPromise = request<any[]>('/universities')
+      .then((data) => {
+        universitiesListCache = {
+          data,
+          expiresAt: Date.now() + UNIVERSITIES_LIST_CACHE_TTL_MS,
+        };
+        return data;
+      })
+      .finally(() => {
+        universitiesListPromise = null;
+      });
+  }
+
+  return universitiesListPromise;
+}
+
 export const api = {
   // Auth (mostly handled by Supabase now, backend only has check-domain and profile)
   auth: {
@@ -103,7 +129,7 @@ export const api = {
 
   // Universities
   universities: {
-    list: () => request<any[]>('/universities'),
+    list: () => getUniversitiesList(),
     getBySlug: (slug: string) => request<any>(`/universities/${slug}`),
     listPredefined: () => request<any[]>('/universities/predefined'),
     groupStats: () => request<{ currentCount: number; maxCount: number; slotsRemaining: number; isFull: boolean }>('/universities/group-stats'),
