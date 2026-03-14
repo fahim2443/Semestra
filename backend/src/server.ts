@@ -124,20 +124,35 @@ const resolveClientIp = (req: Request): string => {
   return ipFromHeaders || req.ip || req.socket.remoteAddress || '127.0.0.1';
 };
 
+const shouldSkipGlobalRateLimit = (req: Request): boolean => {
+  const method = String(req.method || 'GET').toUpperCase();
+  const path = getRateLimitPath(req).toLowerCase();
+
+  // Match across different proxy/mount variants.
+  const urlCandidates = [req.originalUrl, req.baseUrl, req.url, req.path]
+    .map((v) => String(v || '').toLowerCase());
+  const combined = urlCandidates.join(' ');
+
+  const matches = (fragment: string): boolean => path.includes(fragment) || combined.includes(fragment);
+
+  if (matches('/health')) return true;
+  if (matches('/auth/profile')) return true;
+  if (matches('/auth/check-domain')) return true;
+
+  // Public/high-frequency reads should not be throttled by the global limiter.
+  if (method === 'GET' && matches('/universities')) return true;
+  if (method === 'GET' && matches('/structure/hierarchy')) return true;
+
+  return false;
+};
+
 // Rate limiting — generous for normal usage, Supabase handles actual auth throttling
 const limiter = rateLimit({
   windowMs: config.rateLimit.windowMs,
   max: config.rateLimit.max,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => {
-    const path = getRateLimitPath(req);
-    return (
-      path === '/health' ||
-      path.startsWith('/auth/profile') ||
-      path.startsWith('/auth/check-domain')
-    );
-  },
+  skip: shouldSkipGlobalRateLimit,
   keyGenerator: (req) => resolveClientIp(req),
   message: { error: 'Too many requests, please try again later.' },
 });

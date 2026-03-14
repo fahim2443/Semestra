@@ -17,6 +17,8 @@ let refreshPromise: Promise<string | null> | null = null;
 let universitiesListPromise: Promise<any[]> | null = null;
 let universitiesListCache: { data: any[]; expiresAt: number } | null = null;
 const UNIVERSITIES_LIST_CACHE_TTL_MS = 10000;
+const RATE_LIMIT_COOLDOWN_MS = 30000;
+const rateLimitCooldownByRequest = new Map<string, number>();
 
 const AUTHZ_DENIAL_PATTERNS = [
   /insufficient permissions/i,
@@ -74,8 +76,21 @@ async function doFetch(url: string, options: RequestInit, token?: string): Promi
   return fetch(`${API_BASE}${url}`, { ...options, headers });
 }
 
+const getRequestCooldownKey = (url: string, options: RequestInit): string => {
+  const method = String(options.method || 'GET').toUpperCase();
+  return `${method}:${url}`;
+};
+
 async function request<T>(url: string, options: RequestInit = {}, accessToken?: string): Promise<T> {
   let token = accessToken;
+  const requestKey = getRequestCooldownKey(url, options);
+  const cooldownUntil = rateLimitCooldownByRequest.get(requestKey) || 0;
+  if (Date.now() < cooldownUntil) {
+    const err: any = new Error('Too many requests, please try again later.');
+    err.code = 'RATE_LIMIT_COOLDOWN';
+    err.status = 429;
+    throw err;
+  }
 
   // If no token provided, get it from Supabase session
   if (!token && typeof window !== 'undefined') {
@@ -106,6 +121,12 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
     } catch {
       // Refresh failed — surface original 401
     }
+  }
+
+  if (res.status === 429) {
+    rateLimitCooldownByRequest.set(requestKey, Date.now() + RATE_LIMIT_COOLDOWN_MS);
+  } else if (rateLimitCooldownByRequest.has(requestKey)) {
+    rateLimitCooldownByRequest.delete(requestKey);
   }
 
   if (!res.ok) {

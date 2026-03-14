@@ -32,15 +32,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const retryCountRef = useRef(0);
   const authEventSeqRef = useRef(0);
   const authFailureBurstRef = useRef(0);
+  const transientFailureBurstRef = useRef(0);
   const profilePauseUntilRef = useRef(0);
   const userRef = useRef<User | null>(null);
   const inFlightProfileRef = useRef<Promise<void> | null>(null);
   const inFlightProfileTokenRef = useRef<string | null>(null);
   const lastProfileTokenRef = useRef<string | null>(null);
   const lastProfileLoadedAtRef = useRef(0);
+  const lastProfileAttemptAtRef = useRef(0);
   const PROFILE_DEDUPE_WINDOW_MS = 5000;
-  const PROFILE_REFRESH_EVENT_MIN_INTERVAL_MS = 60000;
+  const PROFILE_REFRESH_EVENT_MIN_INTERVAL_MS = 30000;
   const PROFILE_AUTH_FAILURE_PAUSE_MS = 30000;
+  const PROFILE_TRANSIENT_FAILURE_PAUSE_MS = 60000;
   const isTransientError = (status?: number) => [429, 500, 502, 503, 504].includes(status || 0);
   const isAuthFailure = (status?: number) => status === 401 || status === 403;
 
@@ -90,9 +93,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const run = (async () => {
       try {
+        lastProfileAttemptAtRef.current = Date.now();
         const profile = await api.auth.getProfile(accessToken);
         retryCountRef.current = 0;
         authFailureBurstRef.current = 0;
+        transientFailureBurstRef.current = 0;
         profilePauseUntilRef.current = 0;
         lastProfileTokenRef.current = accessToken;
         lastProfileLoadedAtRef.current = Date.now();
@@ -126,6 +131,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         // Don't clear user on transient errors (429, 500, 503) — keep existing session
         if (typeof status !== 'number' || isTransientError(status)) {
+          transientFailureBurstRef.current += 1;
+
+          if (status === 429 || transientFailureBurstRef.current >= 2) {
+            profilePauseUntilRef.current = Date.now() + PROFILE_TRANSIENT_FAILURE_PAUSE_MS;
+            console.warn('Profile endpoint is rate-limited. Pausing profile checks for 60s.');
+            return;
+          }
+
           console.warn('Profile load transient error, keeping existing session:', status);
           scheduleProfileRetry();
           return;
@@ -175,6 +188,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(s);
 
         if (event === 'TOKEN_REFRESHED') {
+          const attemptedRecently = Date.now() - lastProfileAttemptAtRef.current < PROFILE_REFRESH_EVENT_MIN_INTERVAL_MS;
+          if (attemptedRecently) {
+            return;
+          }
+
           const profileFresh = Date.now() - lastProfileLoadedAtRef.current < PROFILE_REFRESH_EVENT_MIN_INTERVAL_MS;
           if (userRef.current && profileFresh) {
             return;
