@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [UnCons]
+    branches: [main, UnCons]
   workflow_dispatch:
 
 permissions:
@@ -44,6 +44,9 @@ jobs:
 
       - name: Setup SPA routing for GitHub Pages
         run: |
+          # Prevent GitHub Pages from stripping _next assets.
+          touch frontend/out/.nojekyll
+
           # Create 404.html that redirects to index with path preserved
           cat > frontend/out/404.html << 'ENDOFFILE'
           <!DOCTYPE html>
