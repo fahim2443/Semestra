@@ -28,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const isTransientError = (status?: number) => [429, 500, 502, 503, 504].includes(status || 0);
 
   // Load profile from backend using Supabase access token
   const loadProfile = async (accessToken: string) => {
@@ -35,11 +36,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const profile = await api.auth.getProfile(accessToken);
       setUser(profile);
     } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : undefined;
+
       // If 401 (not 429/rate-limited), the token might be expired – try refreshing once
-      if (err?.status === 401 || err?.message?.includes('expired')) {
+      if (status === 401 || err?.message?.includes('expired')) {
         try {
           const { data: { session: refreshed } } = await supabase.auth.refreshSession();
-          if (refreshed?.access_token && refreshed.access_token !== accessToken) {
+          if (refreshed?.access_token) {
             const profile = await api.auth.getProfile(refreshed.access_token);
             setSession(refreshed);
             setUser(profile);
@@ -50,8 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
       // Don't clear user on transient errors (429, 500, 503) — keep existing session
-      if (err?.status === 429 || err?.status === 500 || err?.status === 503) {
-        console.warn('Profile load transient error, keeping existing session:', err?.status);
+      if (isTransientError(status)) {
+        console.warn('Profile load transient error, keeping existing session:', status);
         return;
       }
       setUser(null);
@@ -160,15 +163,17 @@ export function useAuth() {
  * with a ?redirect= param so they come back after signing in.
  */
 export function useRequireAuth() {
-  const { user, loading } = useAuth();
+  const { user, session, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!loading && !user) {
+    // When session exists but profile lookup is temporarily failing (e.g. 429),
+    // avoid forced redirect loops to login.
+    if (!loading && !user && !session) {
       router.replace(`/auth/login?redirect=${encodeURIComponent(pathname)}`);
     }
-  }, [user, loading, router, pathname]);
+  }, [user, session, loading, router, pathname]);
 
-  return { user, loading };
+  return { user, session, loading };
 }

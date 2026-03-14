@@ -1,6 +1,24 @@
 import { createSupabaseClient } from './supabase';
 
 const API_BASE = '/api';
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      const supabase = createSupabaseClient();
+      const { data: { session }, error } = await supabase.auth.refreshSession();
+      if (error) return null;
+      return session?.access_token || null;
+    })().finally(() => {
+      refreshPromise = null;
+    });
+  }
+
+  return refreshPromise;
+}
 
 async function doFetch(url: string, options: RequestInit, token?: string): Promise<Response> {
   const headers: Record<string, string> = {
@@ -31,13 +49,13 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
 
   let res = await doFetch(url, options, token);
 
-  // On 401 (not 429 or other errors), try refreshing the Supabase token and retry once
-  if (res.status === 401 && typeof window !== 'undefined' && !accessToken) {
+  // On 401, refresh the Supabase token and retry once.
+  // This covers both implicit session token usage and explicit tokens passed by callers.
+  if (res.status === 401 && typeof window !== 'undefined') {
     try {
-      const supabase = createSupabaseClient();
-      const { data: { session: refreshed } } = await supabase.auth.refreshSession();
-      if (refreshed?.access_token && refreshed.access_token !== token) {
-        token = refreshed.access_token;
+      const refreshedToken = await refreshAccessToken();
+      if (refreshedToken) {
+        token = refreshedToken;
         res = await doFetch(url, options, token);
       }
     } catch {

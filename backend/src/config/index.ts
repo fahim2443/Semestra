@@ -42,6 +42,11 @@ export const config = {
 
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
 
+  rateLimit: {
+    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10), // 15 minutes
+    max: parseInt(process.env.RATE_LIMIT_MAX || '600', 10),
+  },
+
   openrouter: {
     apiKey: process.env.OPENROUTER_API_KEY || '',
   },
