@@ -31,16 +31,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const retryTimerRef = useRef<number | null>(null);
   const retryCountRef = useRef(0);
   const authEventSeqRef = useRef(0);
+  const authFailureBurstRef = useRef(0);
+  const profilePauseUntilRef = useRef(0);
+  const userRef = useRef<User | null>(null);
   const inFlightProfileRef = useRef<Promise<void> | null>(null);
   const inFlightProfileTokenRef = useRef<string | null>(null);
   const lastProfileTokenRef = useRef<string | null>(null);
   const lastProfileLoadedAtRef = useRef(0);
   const PROFILE_DEDUPE_WINDOW_MS = 5000;
+  const PROFILE_REFRESH_EVENT_MIN_INTERVAL_MS = 60000;
+  const PROFILE_AUTH_FAILURE_PAUSE_MS = 30000;
   const isTransientError = (status?: number) => [429, 500, 502, 503, 504].includes(status || 0);
   const isAuthFailure = (status?: number) => status === 401 || status === 403;
 
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
   const scheduleProfileRetry = () => {
     if (typeof window === 'undefined') return;
+    if (Date.now() < profilePauseUntilRef.current) return;
     if (retryTimerRef.current) return;
     if (retryCountRef.current >= 3) return;
 
@@ -58,6 +68,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Dedupes same-token requests that happen in quick bursts from auth state events.
   const loadProfile = async (accessToken: string, options: { force?: boolean } = {}) => {
     const force = Boolean(options.force);
+    const now = Date.now();
+
+    if (!force && now < profilePauseUntilRef.current) {
+      return;
+    }
 
     if (!force) {
       if (inFlightProfileRef.current && inFlightProfileTokenRef.current === accessToken) {
@@ -77,37 +92,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const profile = await api.auth.getProfile(accessToken);
         retryCountRef.current = 0;
+        authFailureBurstRef.current = 0;
+        profilePauseUntilRef.current = 0;
         lastProfileTokenRef.current = accessToken;
         lastProfileLoadedAtRef.current = Date.now();
         setUser(profile);
       } catch (err: any) {
         const status = typeof err?.status === 'number' ? err.status : undefined;
 
-        // If 401 (not 429/rate-limited), the token might be expired – try refreshing once
+        // For auth failures, avoid forcing refresh loops from profile checks.
+        // Supabase auto-refresh handles token refresh in the background.
         if (isAuthFailure(status) || err?.message?.includes('expired')) {
-          try {
-            const { data: { session: refreshed } } = await supabase.auth.refreshSession();
-            if (refreshed?.access_token) {
-              const profile = await api.auth.getProfile(refreshed.access_token);
-              retryCountRef.current = 0;
-              lastProfileTokenRef.current = refreshed.access_token;
-              lastProfileLoadedAtRef.current = Date.now();
-              setSession(refreshed);
-              setUser(profile);
-              return;
-            }
-          } catch {
-            // Refresh also failed — genuinely logged out
-          }
-
-          // If local session still exists, treat this as transient and retry later
           const { data: { session: currentSession } } = await supabase.auth.getSession();
           if (currentSession?.access_token) {
             setSession(currentSession);
+            authFailureBurstRef.current += 1;
+
+            if (authFailureBurstRef.current >= 2) {
+              profilePauseUntilRef.current = Date.now() + PROFILE_AUTH_FAILURE_PAUSE_MS;
+              console.warn('Profile auth check failed repeatedly. Pausing profile retries for 30s.');
+              return;
+            }
+
             console.warn('Profile check returned auth failure but session still exists. Retrying...');
             scheduleProfileRetry();
             return;
           }
+
+          setSession(null);
+          setUser(null);
+          return;
         }
 
         // Don't clear user on transient errors (429, 500, 503) — keep existing session
@@ -159,6 +173,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (s?.access_token) {
         setSession(s);
+
+        if (event === 'TOKEN_REFRESHED') {
+          const profileFresh = Date.now() - lastProfileLoadedAtRef.current < PROFILE_REFRESH_EVENT_MIN_INTERVAL_MS;
+          if (userRef.current && profileFresh) {
+            return;
+          }
+        }
+
         loadProfile(s.access_token);
         return;
       }

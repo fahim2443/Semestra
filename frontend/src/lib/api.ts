@@ -85,12 +85,18 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
   }
 
   const hadToken = Boolean(token);
+  const isProfileRequest = /^\/auth\/profile(?:$|[/?])/.test(url);
 
   let res = await doFetch(url, options, token);
 
   // On 401, refresh the Supabase token and retry once.
   // This covers both implicit session token usage and explicit tokens passed by callers.
-  if (res.status === 401 && typeof window !== 'undefined' && await shouldRefreshAfter401(res, hadToken)) {
+  if (
+    res.status === 401 &&
+    !isProfileRequest &&
+    typeof window !== 'undefined' &&
+    await shouldRefreshAfter401(res, hadToken)
+  ) {
     try {
       const refreshedToken = await refreshAccessToken();
       if (refreshedToken) {
