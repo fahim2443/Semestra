@@ -100,17 +100,8 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
 
 function isTokenInvalidError(error: any): boolean {
   const status = typeof error?.status === 'number' ? error.status : undefined;
-  const message = String(error?.message || '').toLowerCase();
-
-  if (status === 401 || status === 403) return true;
-
-  return (
-    message.includes('invalid') ||
-    message.includes('expired') ||
-    message.includes('jwt') ||
-    message.includes('token') ||
-    message.includes('auth session missing')
-  );
+  const code = String(error?.code || '');
+  return status === 401 || status === 403 || code === 'PGRST301';
 }
 
 export const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -153,17 +144,9 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 
     next();
   } catch (error: any) {
-    // Distinguish auth errors from infrastructure errors (DB, network)
-    // Auth errors → 401 so client knows token is bad
-    // Infrastructure errors → 503 so client retains session and retries later
-    const isAuthError =
-      error?.message?.includes('expired') ||
-      error?.message?.includes('invalid') ||
-      error?.message?.includes('jwt') ||
-      error?.message?.includes('token') ||
-      error?.code === 'PGRST301';
-
-    if (isAuthError) {
+    // Distinguish auth errors from infrastructure errors (DB/network/upstream)
+    // using structured status/code only; avoid message-based false positives.
+    if (isTokenInvalidError(error)) {
       res.status(401).json({ error: 'Invalid or expired token' });
     } else {
       console.error('Auth middleware infrastructure error:', error?.message || error);

@@ -113,13 +113,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     // Listen for auth changes (login, logout, token refresh)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
       if (s?.access_token) {
+        setSession(s);
         loadProfile(s.access_token);
-      } else {
-        setUser(null);
+        return;
       }
+
+      // Explicit sign-out should clear state immediately.
+      if (event === 'SIGNED_OUT') {
+        setSession(null);
+        setUser(null);
+        return;
+      }
+
+      // Some auth events can briefly emit a null session while storage catches up.
+      // Re-check persisted session once before clearing user state to avoid redirect loops.
+      void supabase.auth.getSession().then(({ data: { session: latestSession } }) => {
+        if (latestSession?.access_token) {
+          setSession(latestSession);
+          loadProfile(latestSession.access_token);
+        } else {
+          setSession(null);
+          setUser(null);
+        }
+      });
     });
 
     return () => {
@@ -212,13 +230,35 @@ export function useRequireAuth() {
   const { user, session, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const redirectTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    // When session exists but profile lookup is temporarily failing (e.g. 429),
-    // avoid forced redirect loops to login.
-    if (!loading && !user && !session) {
-      router.replace(`/auth/login?redirect=${encodeURIComponent(pathname)}`);
+    // Cancel any pending redirect whenever auth state recovers.
+    if (loading || user || session) {
+      if (redirectTimerRef.current) {
+        window.clearTimeout(redirectTimerRef.current);
+        redirectTimerRef.current = null;
+      }
+      return;
     }
+
+    // Add a short grace period and re-check persisted session to avoid
+    // transient login loops caused by brief null-session events.
+    redirectTimerRef.current = window.setTimeout(async () => {
+      redirectTimerRef.current = null;
+      const supabase = createSupabaseClient();
+      const { data: { session: latestSession } } = await supabase.auth.getSession();
+      if (!latestSession) {
+        router.replace(`/auth/login?redirect=${encodeURIComponent(pathname)}`);
+      }
+    }, 1200);
+
+    return () => {
+      if (redirectTimerRef.current) {
+        window.clearTimeout(redirectTimerRef.current);
+        redirectTimerRef.current = null;
+      }
+    };
   }, [user, session, loading, router, pathname]);
 
   return { user, session, loading };
