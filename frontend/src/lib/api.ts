@@ -19,6 +19,7 @@ let universitiesListCache: { data: any[]; expiresAt: number } | null = null;
 const UNIVERSITIES_LIST_CACHE_TTL_MS = 10000;
 const RATE_LIMIT_COOLDOWN_MS = 30000;
 const rateLimitCooldownByRequest = new Map<string, number>();
+export const BOOKMARKS_ENABLED = false;
 
 const AUTHZ_DENIAL_PATTERNS = [
   /insufficient permissions/i,
@@ -416,44 +417,73 @@ export const api = {
   },
 
   bookmarks: {
-    listCollections: () => request<any[]>('/bookmarks/collections'),
+    listCollections: () =>
+      BOOKMARKS_ENABLED ? request<any[]>('/bookmarks/collections') : Promise.resolve([]),
     createCollection: (data: { name: string; description?: string }) =>
-      request<any>('/bookmarks/collections', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
+      BOOKMARKS_ENABLED
+        ? request<any>('/bookmarks/collections', {
+            method: 'POST',
+            body: JSON.stringify(data),
+          })
+        : Promise.resolve({
+            id: 'bookmarks-disabled',
+            name: data.name,
+            description: data.description || null,
+            _count: { bookmarks: 0 },
+          }),
     updateCollection: (collectionId: string, data: { name?: string; description?: string | null }) =>
-      request<any>(`/bookmarks/collections/${collectionId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-      }),
+      BOOKMARKS_ENABLED
+        ? request<any>(`/bookmarks/collections/${collectionId}`, {
+            method: 'PATCH',
+            body: JSON.stringify(data),
+          })
+        : Promise.resolve({ id: collectionId, ...data, _count: { bookmarks: 0 } }),
     deleteCollection: (collectionId: string) =>
-      request<{ message: string }>(`/bookmarks/collections/${collectionId}`, {
-        method: 'DELETE',
-      }),
+      BOOKMARKS_ENABLED
+        ? request<{ message: string }>(`/bookmarks/collections/${collectionId}`, {
+            method: 'DELETE',
+          })
+        : Promise.resolve({ message: 'Bookmarks are disabled.' }),
     getCollectionMaterials: (collectionId: string) =>
-      request<{ collection: any; bookmarks: any[]; materials: any[] }>(`/bookmarks/collections/${collectionId}/materials`),
+      BOOKMARKS_ENABLED
+        ? request<{ collection: any; bookmarks: any[]; materials: any[] }>(`/bookmarks/collections/${collectionId}/materials`)
+        : Promise.resolve({ collection: null, bookmarks: [], materials: [] }),
     getCollectionItems: (collectionId: string) =>
-      request<{ collection: any; materials: any[]; folderBookmarks: any[]; totalCount: number }>(`/bookmarks/collections/${collectionId}/items`),
+      BOOKMARKS_ENABLED
+        ? request<{ collection: any; materials: any[]; folderBookmarks: any[]; totalCount: number }>(`/bookmarks/collections/${collectionId}/items`)
+        : Promise.resolve({ collection: null, materials: [], folderBookmarks: [], totalCount: 0 }),
     toggle: (materialId: string, collectionId?: string) =>
-      request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle', {
-        method: 'POST',
-        body: JSON.stringify({ materialId, collectionId }),
-      }),
+      BOOKMARKS_ENABLED
+        ? request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle', {
+            method: 'POST',
+            body: JSON.stringify({ materialId, collectionId }),
+          })
+        : Promise.resolve({ bookmarked: false, message: 'Bookmarks are disabled.' }),
     toggleFolder: (itemType: string, itemId: string, collectionId?: string) =>
-      request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle-folder', {
-        method: 'POST',
-        body: JSON.stringify({ itemType, itemId, collectionId }),
-      }),
+      BOOKMARKS_ENABLED
+        ? request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle-folder', {
+            method: 'POST',
+            body: JSON.stringify({ itemType, itemId, collectionId }),
+          })
+        : Promise.resolve({ bookmarked: false, message: 'Bookmarks are disabled.' }),
     getMaterialStatus: (materialId: string) =>
-      request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/material/${materialId}/status`),
+      BOOKMARKS_ENABLED
+        ? request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/material/${materialId}/status`)
+        : Promise.resolve({ isBookmarked: false, bookmarks: [], collectionIds: [] }),
     getFolderStatus: (itemType: string, itemId: string) =>
-      request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/folder/${itemType}/${itemId}/status`),
+      BOOKMARKS_ENABLED
+        ? request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/folder/${itemType}/${itemId}/status`)
+        : Promise.resolve({ isBookmarked: false, bookmarks: [], collectionIds: [] }),
     getFolderStatusesBatch: (itemType: string, itemIds: string[]) =>
-      request<{ itemType: string; statuses: Record<string, { isBookmarked: boolean; collectionIds: string[] }> }>('/bookmarks/folder/status-batch', {
-        method: 'POST',
-        body: JSON.stringify({ itemType, itemIds }),
-      }),
+      BOOKMARKS_ENABLED
+        ? request<{ itemType: string; statuses: Record<string, { isBookmarked: boolean; collectionIds: string[] }> }>('/bookmarks/folder/status-batch', {
+            method: 'POST',
+            body: JSON.stringify({ itemType, itemIds }),
+          })
+        : Promise.resolve({
+            itemType,
+            statuses: Object.fromEntries(itemIds.map((id) => [id, { isBookmarked: false, collectionIds: [] }])),
+          }),
   },
 
   reports: {

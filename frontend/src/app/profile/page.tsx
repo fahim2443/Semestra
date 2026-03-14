@@ -2,7 +2,7 @@
 
 import { useAuth } from '@/lib/auth';
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, BOOKMARKS_ENABLED } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import {
   User, TrendingUp, FileText, ThumbsUp,
@@ -46,7 +46,7 @@ export default function ProfilePage() {
       try {
         const [res, collectionList] = await Promise.all([
           api.search({ uploaderId: user.id, limit: '6', sortBy: 'recent' }),
-          api.bookmarks.listCollections(),
+          BOOKMARKS_ENABLED ? api.bookmarks.listCollections() : Promise.resolve([]),
         ]);
         const mats = res.materials || [];
         setRecentMaterials(mats);
@@ -68,8 +68,9 @@ export default function ProfilePage() {
   }, [user, session, authLoading, hasUniversity, isAdmin, router]);
 
   useEffect(() => {
-    if (!selectedCollectionId || !hasUniversity) {
+    if (!BOOKMARKS_ENABLED || !selectedCollectionId || !hasUniversity) {
       setCollectionMaterials([]);
+      setCollectionFolders([]);
       return;
     }
 
@@ -90,6 +91,12 @@ export default function ProfilePage() {
   }, [selectedCollectionId, hasUniversity]);
 
   const refreshCollections = async () => {
+    if (!BOOKMARKS_ENABLED) {
+      setCollections([]);
+      setSelectedCollectionId('');
+      return;
+    }
+
     const list = await api.bookmarks.listCollections();
     setCollections(list || []);
     if (!selectedCollectionId && (list || []).length > 0) {
@@ -98,6 +105,8 @@ export default function ProfilePage() {
   };
 
   const handleCreateCollection = async () => {
+    if (!BOOKMARKS_ENABLED) return;
+
     const name = newCollectionName.trim();
     if (!name) return;
     setCreatingCollection(true);
@@ -114,6 +123,8 @@ export default function ProfilePage() {
   };
 
   const handleDeleteCollection = async (collectionId: string) => {
+    if (!BOOKMARKS_ENABLED) return;
+
     if (!confirm('Delete this collection and all bookmarks inside it?')) return;
     try {
       await api.bookmarks.deleteCollection(collectionId);
@@ -126,6 +137,8 @@ export default function ProfilePage() {
   };
 
   const handleRemoveFromCollection = async (materialId: string) => {
+    if (!BOOKMARKS_ENABLED) return;
+
     if (!selectedCollectionId) return;
     try {
       await api.bookmarks.toggle(materialId, selectedCollectionId);
@@ -141,6 +154,8 @@ export default function ProfilePage() {
   };
 
   const handleRemoveFolderFromCollection = async (itemType: string, itemId: string) => {
+    if (!BOOKMARKS_ENABLED) return;
+
     if (!selectedCollectionId) return;
     try {
       await api.bookmarks.toggleFolder(itemType, itemId, selectedCollectionId);
@@ -244,7 +259,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {hasUniversity && (
+      {hasUniversity && BOOKMARKS_ENABLED && (
         <div className="card space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-gray-900 dark:text-surface-50 flex items-center gap-2">

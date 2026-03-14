@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Bookmark, BookmarkCheck, ChevronDown, FolderOpen } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, BOOKMARKS_ENABLED } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 type ItemType = 'UNIVERSITY' | 'MAJOR' | 'SEMESTER' | 'SUBJECT';
@@ -44,6 +44,14 @@ export default function FolderBookmarkButton({
 
   useEffect(() => {
     let cancelled = false;
+
+    if (!BOOKMARKS_ENABLED) {
+      setLoading(false);
+      setCollections([]);
+      setIsBookmarked(false);
+      setActiveCollectionId(null);
+      return;
+    }
 
     if (!user || !session?.access_token) {
       setLoading(false);
@@ -95,7 +103,7 @@ export default function FolderBookmarkButton({
     };
   }, [user, session?.access_token, itemType, itemId, compact, skipStatusFetch, initialIsBookmarked]);
 
-  if (!user || loading) return null;
+  if (!BOOKMARKS_ENABLED || !user || loading) return null;
 
   const handleToggle = async (collectionId?: string) => {
     setToggling(true);

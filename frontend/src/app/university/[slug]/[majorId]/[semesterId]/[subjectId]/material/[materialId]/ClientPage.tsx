@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { api } from '@/lib/api';
+import { api, BOOKMARKS_ENABLED } from '@/lib/api';
 import { useRequireAuth } from '@/lib/auth';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { formatFileSize, formatDate, formatRelativeTime } from '@/lib/utils';
@@ -99,7 +99,7 @@ export default function MaterialDetailPage() {
   }, [activeTab, materialId]);
 
   useEffect(() => {
-    if (!user) {
+    if (!BOOKMARKS_ENABLED || !user) {
       setBookmarkCollections([]);
       setSelectedCollectionId('');
       setIsBookmarked(false);
@@ -153,7 +153,7 @@ export default function MaterialDetailPage() {
   };
 
   const handleToggleBookmark = async () => {
-    if (!user || savingBookmark) return;
+    if (!BOOKMARKS_ENABLED || !user || savingBookmark) return;
 
     setSavingBookmark(true);
     try {
@@ -366,7 +366,7 @@ export default function MaterialDetailPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
-          {user && (
+          {user && BOOKMARKS_ENABLED && (
             <>
               <select
                 value={selectedCollectionId}
