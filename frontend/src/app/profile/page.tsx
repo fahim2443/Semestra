@@ -15,7 +15,7 @@ import { BookmarkCollection } from '@/types';
 import { ShimmerButton } from '@/components/ui/shimmer-button';
 
 export default function ProfilePage() {
-  const { user, logout } = useAuth();
+  const { user, session, loading: authLoading, logout } = useAuth();
   const router = useRouter();
   const [recentMaterials, setRecentMaterials] = useState<any[]>([]);
   const [collections, setCollections] = useState<BookmarkCollection[]>([]);
@@ -32,7 +32,9 @@ export default function ProfilePage() {
   const isAdmin = user?.role === 'ADMIN';
 
   useEffect(() => {
-    if (!user) { router.replace('/auth/login'); return; }
+    if (authLoading) return;
+    if (!session) { router.replace('/auth/login'); return; }
+    if (!user) return;
 
     // Only fetch upload stats if user belongs to a university or is admin
     if (!hasUniversity && !isAdmin) {
@@ -63,7 +65,7 @@ export default function ProfilePage() {
         setLoading(false);
       }
     })();
-  }, [user]);
+  }, [user, session, authLoading, hasUniversity, isAdmin, router]);
 
   useEffect(() => {
     if (!selectedCollectionId || !hasUniversity) {
@@ -152,6 +154,10 @@ export default function ProfilePage() {
       console.error(err);
     }
   };
+
+  if (authLoading || (session && !user)) {
+    return <div className="py-10"><p className="text-sm text-surface-500 dark:text-surface-400">Loading profile...</p></div>;
+  }
 
   if (!user) return null;
 

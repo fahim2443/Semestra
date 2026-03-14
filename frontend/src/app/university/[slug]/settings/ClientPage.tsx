@@ -10,7 +10,7 @@ import { ShimmerButton } from '@/components/ui/shimmer-button';
 
 export default function UniversitySettingsPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { user, loading: authLoading } = useAuth();
+  const { user, session, loading: authLoading } = useAuth();
   const router = useRouter();
 
   const [university, setUniversity] = useState<any>(null);
@@ -26,10 +26,11 @@ export default function UniversitySettingsPage() {
   // Redirect if not CLASS_REP or wrong university
   useEffect(() => {
     if (authLoading) return;
-    if (!user) { router.replace('/auth/login'); return; }
+    if (!session) { router.replace('/auth/login'); return; }
+    if (!user) return;
     if (user.role !== 'CLASS_REP') { router.replace(`/university/${slug}`); return; }
     if (user.university?.slug !== slug) { router.replace(`/university/${slug}`); return; }
-  }, [user, authLoading, slug, router]);
+  }, [user, session, authLoading, slug, router]);
 
   useEffect(() => {
     api.universities.getBySlug(slug as string)
@@ -59,7 +60,7 @@ export default function UniversitySettingsPage() {
     }
   };
 
-  if (authLoading || fetching) {
+  if (authLoading || (session && !user) || fetching) {
     return <Loading message="Loading settings..." />;
   }
 

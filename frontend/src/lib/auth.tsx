@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { createSupabaseClient } from './supabase';
 import { api } from '@/lib/api';
@@ -28,13 +28,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const retryTimerRef = useRef<number | null>(null);
+  const retryCountRef = useRef(0);
   const isTransientError = (status?: number) => [429, 500, 502, 503, 504].includes(status || 0);
   const isAuthFailure = (status?: number) => status === 401 || status === 403;
+
+  const scheduleProfileRetry = () => {
+    if (typeof window === 'undefined') return;
+    if (retryTimerRef.current) return;
+    if (retryCountRef.current >= 3) return;
+
+    retryCountRef.current += 1;
+    retryTimerRef.current = window.setTimeout(async () => {
+      retryTimerRef.current = null;
+      const { data: { session: latestSession } } = await supabase.auth.getSession();
+      if (latestSession?.access_token) {
+        await loadProfile(latestSession.access_token);
+      }
+    }, 1500);
+  };
 
   // Load profile from backend using Supabase access token
   const loadProfile = async (accessToken: string) => {
     try {
       const profile = await api.auth.getProfile(accessToken);
+      retryCountRef.current = 0;
       setUser(profile);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : undefined;
@@ -45,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const { data: { session: refreshed } } = await supabase.auth.refreshSession();
           if (refreshed?.access_token) {
             const profile = await api.auth.getProfile(refreshed.access_token);
+            retryCountRef.current = 0;
             setSession(refreshed);
             setUser(profile);
             return;
@@ -52,11 +71,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch {
           // Refresh also failed — genuinely logged out
         }
+
+        // If local session still exists, treat this as transient and retry later
+        const { data: { session: currentSession } } = await supabase.auth.getSession();
+        if (currentSession?.access_token) {
+          setSession(currentSession);
+          console.warn('Profile check returned auth failure but session still exists. Retrying...');
+          scheduleProfileRetry();
+          return;
+        }
       }
 
       // Don't clear user on transient errors (429, 500, 503) — keep existing session
       if (typeof status !== 'number' || isTransientError(status)) {
         console.warn('Profile load transient error, keeping existing session:', status);
+        scheduleProfileRetry();
         return;
       }
 
@@ -64,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // keep existing session and avoid forced logout loops.
       if (!isAuthFailure(status)) {
         console.warn('Profile load non-auth error, keeping existing session:', status);
+        scheduleProfileRetry();
         return;
       }
 
@@ -92,7 +122,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      if (retryTimerRef.current) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
   }, []);
 
   const login = async (email: string, password: string) => {

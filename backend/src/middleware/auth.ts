@@ -98,6 +98,21 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
   });
 }
 
+function isTokenInvalidError(error: any): boolean {
+  const status = typeof error?.status === 'number' ? error.status : undefined;
+  const message = String(error?.message || '').toLowerCase();
+
+  if (status === 401 || status === 403) return true;
+
+  return (
+    message.includes('invalid') ||
+    message.includes('expired') ||
+    message.includes('jwt') ||
+    message.includes('token') ||
+    message.includes('auth session missing')
+  );
+}
+
 export const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const authHeader = req.headers.authorization;
@@ -112,7 +127,12 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(token);
 
     if (error || !supabaseUser) {
-      res.status(401).json({ error: 'Invalid or expired token' });
+      if (isTokenInvalidError(error)) {
+        res.status(401).json({ error: 'Invalid or expired token' });
+      } else {
+        console.error('Supabase auth verification transient error:', error?.message || error);
+        res.status(503).json({ error: 'Authentication service temporarily unavailable' });
+      }
       return;
     }
 
