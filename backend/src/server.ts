@@ -43,6 +43,9 @@ import assignmentRoutes from './routes/assignment';
 
 const app = express();
 
+// Respect reverse-proxy headers in production so rate limiting keys by real client IP.
+app.set('trust proxy', config.trustProxy);
+
 // ─── Global Middleware ─────────────────────────────────────────────
 
 app.use(helmet({

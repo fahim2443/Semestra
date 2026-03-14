@@ -1,6 +1,23 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
+const parseTrustProxy = (raw: string | undefined): boolean | number | string => {
+  if (!raw || !raw.trim()) {
+    return process.env.NODE_ENV === 'production';
+  }
+
+  const value = raw.trim();
+  const lowered = value.toLowerCase();
+
+  if (lowered === 'true') return true;
+  if (lowered === 'false') return false;
+
+  const asNumber = Number(value);
+  if (!Number.isNaN(asNumber)) return asNumber;
+
+  return value;
+};
+
 export const config = {
   port: parseInt(process.env.PORT || '4000', 10),
   
@@ -41,6 +58,8 @@ export const config = {
   },
 
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
+
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 
   rateLimit: {
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10), // 15 minutes
