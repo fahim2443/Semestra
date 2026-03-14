@@ -20,8 +20,10 @@ interface Collection {
   name: string;
 }
 
+let collectionsCacheByUser: { userId: string; collections: Collection[] } | null = null;
+
 export default function FolderBookmarkButton({ itemType, itemId, compact = false, className = '' }: Props) {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -30,20 +32,51 @@ export default function FolderBookmarkButton({ itemType, itemId, compact = false
   const [showPicker, setShowPicker] = useState(false);
 
   useEffect(() => {
-    if (!user) { setLoading(false); return; }
+    let cancelled = false;
 
-    Promise.all([
-      api.bookmarks.getFolderStatus(itemType, itemId),
-      api.bookmarks.listCollections(),
-    ])
-      .then(([status, cols]) => {
-        setIsBookmarked(status.isBookmarked);
-        setActiveCollectionId(status.collectionIds?.[0] ?? null);
-        setCollections(cols || []);
-      })
+    if (!user || !session?.access_token) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+
+    const loadStatusOnly = async () => {
+      const status = await api.bookmarks.getFolderStatus(itemType, itemId);
+      if (cancelled) return;
+      setIsBookmarked(status.isBookmarked);
+      setActiveCollectionId(status.collectionIds?.[0] ?? null);
+      setCollections([]);
+    };
+
+    const loadStatusAndCollections = async () => {
+      const statusPromise = api.bookmarks.getFolderStatus(itemType, itemId);
+      const collectionsPromise =
+        collectionsCacheByUser?.userId === user.id
+          ? Promise.resolve(collectionsCacheByUser.collections)
+          : api.bookmarks.listCollections().then((cols) => {
+              const list = cols || [];
+              collectionsCacheByUser = { userId: user.id, collections: list };
+              return list;
+            });
+
+      const [status, cols] = await Promise.all([statusPromise, collectionsPromise]);
+      if (cancelled) return;
+      setIsBookmarked(status.isBookmarked);
+      setActiveCollectionId(status.collectionIds?.[0] ?? null);
+      setCollections(cols || []);
+    };
+
+    (compact ? loadStatusOnly() : loadStatusAndCollections())
       .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [user, itemType, itemId]);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, session?.access_token, itemType, itemId, compact]);
 
   if (!user || loading) return null;
 

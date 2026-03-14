@@ -93,6 +93,10 @@ const limiter = rateLimit({
   max: config.rateLimit.max,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) =>
+    req.path === '/health' ||
+    req.path.startsWith('/auth/profile') ||
+    req.path.startsWith('/auth/check-domain'),
   message: { error: 'Too many requests, please try again later.' },
 });
 app.use('/api/', limiter);
