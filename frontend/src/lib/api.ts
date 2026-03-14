@@ -18,6 +18,28 @@ let universitiesListPromise: Promise<any[]> | null = null;
 let universitiesListCache: { data: any[]; expiresAt: number } | null = null;
 const UNIVERSITIES_LIST_CACHE_TTL_MS = 10000;
 
+const AUTHZ_DENIAL_PATTERNS = [
+  /insufficient permissions/i,
+  /access restricted/i,
+  /authentication required for this university/i,
+  /university members/i,
+  /authentication required/i,
+  /forbidden/i,
+];
+
+async function shouldRefreshAfter401(res: Response, hadToken: boolean): Promise<boolean> {
+  if (!hadToken) return false;
+
+  try {
+    const body = await res.clone().json();
+    const message = String(body?.message || body?.error || '');
+    return !AUTHZ_DENIAL_PATTERNS.some((pattern) => pattern.test(message));
+  } catch {
+    // If response body is not JSON, keep the previous behavior and try once.
+    return true;
+  }
+}
+
 async function refreshAccessToken(): Promise<string | null> {
   if (typeof window === 'undefined') return null;
 
@@ -62,11 +84,13 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
     token = session?.access_token || undefined;
   }
 
+  const hadToken = Boolean(token);
+
   let res = await doFetch(url, options, token);
 
   // On 401, refresh the Supabase token and retry once.
   // This covers both implicit session token usage and explicit tokens passed by callers.
-  if (res.status === 401 && typeof window !== 'undefined') {
+  if (res.status === 401 && typeof window !== 'undefined' && await shouldRefreshAfter401(res, hadToken)) {
     try {
       const refreshedToken = await refreshAccessToken();
       if (refreshedToken) {

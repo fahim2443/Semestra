@@ -134,12 +134,6 @@ export default function AdminPage() {
     if (isAdmin && session) {
       api.universities.list().then(setUniversities).catch(() => {});
     }
-    if (isSuperAdmin && session) {
-      // Preload request counts for badge
-      api.adminRequests.list({ status: 'PENDING', page: 1, limit: 1 }).then(data => {
-        setRequestCounts(data.counts);
-      }).catch(() => {});
-    }
   }, [isAdmin, isSuperAdmin, session]);
 
   useEffect(() => {
