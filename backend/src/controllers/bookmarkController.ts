@@ -426,5 +426,72 @@ export const bookmarkController = {
 
     res.json({ isBookmarked: bookmarks.length > 0, bookmarks, collectionIds: bookmarks.map((b) => b.collectionId) });
   },
+
+  // POST /bookmarks/folder/status-batch
+  async getFolderBookmarkStatusesBatch(req: Request, res: Response): Promise<void> {
+    const userId = req.user!.userId;
+    const itemTypeRaw = String(req.body?.itemType || '').toUpperCase();
+    const itemType = itemTypeRaw as BookmarkItemType;
+
+    if (!['UNIVERSITY', 'MAJOR', 'SEMESTER', 'SUBJECT'].includes(itemTypeRaw)) {
+      throw new AppError('Invalid itemType', 400);
+    }
+
+    const itemIdsInput = Array.isArray(req.body?.itemIds) ? req.body.itemIds : [];
+    const itemIds = Array.from(
+      new Set<string>(
+        itemIdsInput
+          .map((id: unknown) => String(id || '').trim())
+          .filter((id: string) => id.length > 0)
+      )
+    ).slice(0, 200);
+
+    if (itemIds.length === 0) {
+      res.json({ itemType, statuses: {} });
+      return;
+    }
+
+    const fieldMap: Record<string, string> = {
+      UNIVERSITY: 'universityId',
+      MAJOR: 'majorId',
+      SEMESTER: 'semesterId',
+      SUBJECT: 'subjectId',
+    };
+    const field = fieldMap[itemTypeRaw];
+
+    const where: any = { userId, itemType };
+    where[field] = { in: itemIds };
+
+    const bookmarks = await prisma.bookmark.findMany({
+      where,
+      select: {
+        collectionId: true,
+        universityId: true,
+        majorId: true,
+        semesterId: true,
+        subjectId: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const statuses: Record<string, { isBookmarked: boolean; collectionIds: string[] }> = {};
+    for (const itemId of itemIds) {
+      statuses[itemId] = { isBookmarked: false, collectionIds: [] };
+    }
+
+    for (const bookmark of bookmarks) {
+      const itemId = (bookmark as any)[field] as string | null;
+      if (!itemId) continue;
+
+      const entry = statuses[itemId] || { isBookmarked: false, collectionIds: [] };
+      entry.isBookmarked = true;
+      if (!entry.collectionIds.includes(bookmark.collectionId)) {
+        entry.collectionIds.push(bookmark.collectionId);
+      }
+      statuses[itemId] = entry;
+    }
+
+    res.json({ itemType, statuses });
+  },
 };
 

@@ -372,6 +372,11 @@ export const api = {
       request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/material/${materialId}/status`),
     getFolderStatus: (itemType: string, itemId: string) =>
       request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/folder/${itemType}/${itemId}/status`),
+    getFolderStatusesBatch: (itemType: string, itemIds: string[]) =>
+      request<{ itemType: string; statuses: Record<string, { isBookmarked: boolean; collectionIds: string[] }> }>('/bookmarks/folder/status-batch', {
+        method: 'POST',
+        body: JSON.stringify({ itemType, itemIds }),
+      }),
   },
 
   reports: {

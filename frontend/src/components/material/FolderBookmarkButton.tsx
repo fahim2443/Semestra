@@ -13,6 +13,9 @@ interface Props {
   /** compact mode: icon-only button */
   compact?: boolean;
   className?: string;
+  initialIsBookmarked?: boolean;
+  skipStatusFetch?: boolean;
+  onBookmarkChange?: (bookmarked: boolean, itemId: string) => void;
 }
 
 interface Collection {
@@ -22,7 +25,15 @@ interface Collection {
 
 let collectionsCacheByUser: { userId: string; collections: Collection[] } | null = null;
 
-export default function FolderBookmarkButton({ itemType, itemId, compact = false, className = '' }: Props) {
+export default function FolderBookmarkButton({
+  itemType,
+  itemId,
+  compact = false,
+  className = '',
+  initialIsBookmarked,
+  skipStatusFetch = false,
+  onBookmarkChange,
+}: Props) {
   const { user, session } = useAuth();
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
@@ -35,6 +46,12 @@ export default function FolderBookmarkButton({ itemType, itemId, compact = false
     let cancelled = false;
 
     if (!user || !session?.access_token) {
+      setLoading(false);
+      return;
+    }
+
+    if (skipStatusFetch) {
+      setIsBookmarked(!!initialIsBookmarked);
       setLoading(false);
       return;
     }
@@ -76,7 +93,7 @@ export default function FolderBookmarkButton({ itemType, itemId, compact = false
     return () => {
       cancelled = true;
     };
-  }, [user, session?.access_token, itemType, itemId, compact]);
+  }, [user, session?.access_token, itemType, itemId, compact, skipStatusFetch, initialIsBookmarked]);
 
   if (!user || loading) return null;
 
@@ -86,6 +103,7 @@ export default function FolderBookmarkButton({ itemType, itemId, compact = false
       const res = await api.bookmarks.toggleFolder(itemType, itemId, collectionId);
       setIsBookmarked(res.bookmarked);
       setActiveCollectionId(res.bookmarked ? (collectionId ?? null) : null);
+      onBookmarkChange?.(res.bookmarked, itemId);
     } catch (err: any) {
       const status = typeof err?.status === 'number' ? err.status : undefined;
       // 401/403 can happen briefly during session refresh; avoid noisy console spam.

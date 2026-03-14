@@ -12,6 +12,18 @@ export interface AuthPayload {
   role: UserRole;
 }
 
+interface CachedAuthPayload {
+  payload: AuthPayload;
+  expiresAt: number;
+}
+
+// Short-lived in-memory cache to prevent auth call bursts from repeatedly
+// hitting Supabase for the same token on dense pages.
+const AUTH_CACHE_TTL_MS = Number(process.env.AUTH_CACHE_TTL_MS || 15000);
+const AUTH_CACHE_MAX_ENTRIES = Number(process.env.AUTH_CACHE_MAX_ENTRIES || 1000);
+const authPayloadCache = new Map<string, CachedAuthPayload>();
+const inFlightAuthPayloads = new Map<string, Promise<AuthPayload | null>>();
+
 declare global {
   namespace Express {
     interface Request {
@@ -104,6 +116,68 @@ function isTokenInvalidError(error: any): boolean {
   return status === 401 || status === 403 || code === 'PGRST301';
 }
 
+function getCachedAuthPayload(token: string): AuthPayload | null {
+  const cached = authPayloadCache.get(token);
+  if (!cached) return null;
+
+  if (cached.expiresAt <= Date.now()) {
+    authPayloadCache.delete(token);
+    return null;
+  }
+
+  return cached.payload;
+}
+
+function setCachedAuthPayload(token: string, payload: AuthPayload): void {
+  authPayloadCache.set(token, {
+    payload,
+    expiresAt: Date.now() + AUTH_CACHE_TTL_MS,
+  });
+
+  // Prune oldest entries when cache grows too large.
+  if (authPayloadCache.size > AUTH_CACHE_MAX_ENTRIES) {
+    const oldestKey = authPayloadCache.keys().next().value as string | undefined;
+    if (oldestKey) authPayloadCache.delete(oldestKey);
+  }
+}
+
+async function resolveAuthPayloadFromToken(token: string): Promise<AuthPayload | null> {
+  const cached = getCachedAuthPayload(token);
+  if (cached) return cached;
+
+  const existingPromise = inFlightAuthPayloads.get(token);
+  if (existingPromise) return existingPromise;
+
+  const promise = (async () => {
+    const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(token);
+
+    if (error) throw error;
+    if (!supabaseUser) return null;
+
+    const user = await findOrCreateUser(supabaseUser);
+    if (!user) return null;
+
+    const payload: AuthPayload = {
+      userId: user.id,
+      email: user.email,
+      universityId: user.universityId,
+      majorId: user.majorId,
+      role: user.role as UserRole,
+    };
+
+    setCachedAuthPayload(token, payload);
+    return payload;
+  })();
+
+  inFlightAuthPayloads.set(token, promise);
+
+  try {
+    return await promise;
+  } finally {
+    inFlightAuthPayloads.delete(token);
+  }
+}
+
 export const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const authHeader = req.headers.authorization;
@@ -114,33 +188,13 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 
     const token = authHeader.split(' ')[1];
 
-    // Verify the Supabase JWT
-    const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(token);
-
-    if (error || !supabaseUser) {
-      if (isTokenInvalidError(error)) {
-        res.status(401).json({ error: 'Invalid or expired token' });
-      } else {
-        console.error('Supabase auth verification transient error:', error?.message || error);
-        res.status(503).json({ error: 'Authentication service temporarily unavailable' });
-      }
-      return;
-    }
-
-    // Find or create the Prisma user record
-    const user = await findOrCreateUser(supabaseUser);
-    if (!user) {
+    const payload = await resolveAuthPayloadFromToken(token);
+    if (!payload) {
       res.status(401).json({ error: 'Could not resolve user account' });
       return;
     }
 
-    req.user = {
-      userId: user.id,
-      email: user.email,
-      universityId: user.universityId,
-      majorId: user.majorId,
-      role: user.role as UserRole,
-    };
+    req.user = payload;
 
     next();
   } catch (error: any) {
@@ -164,22 +218,10 @@ export const optionalAuth = async (req: Request, res: Response, next: NextFuncti
     }
 
     const token = authHeader.split(' ')[1];
-    const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(token);
 
-    if (error || !supabaseUser) {
-      next();
-      return;
-    }
-
-    const user = await findOrCreateUser(supabaseUser);
-    if (user) {
-      req.user = {
-        userId: user.id,
-        email: user.email,
-        universityId: user.universityId,
-        majorId: user.majorId,
-        role: user.role as UserRole,
-      };
+    const payload = await resolveAuthPayloadFromToken(token);
+    if (payload) {
+      req.user = payload;
     }
 
     next();

@@ -18,6 +18,7 @@ export default function SemesterPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useRequireAuth();
   const [subjects, setSubjects] = useState<any[]>([]);
+  const [subjectBookmarkStates, setSubjectBookmarkStates] = useState<Record<string, boolean>>({});
   const [meta, setMeta] = useState<{ university: any; major: any; semester: any }>({ university: null, major: null, semester: null });
   const [loading, setLoading] = useState(true);
   const [showAddSubject, setShowAddSubject] = useState(false);
@@ -30,6 +31,28 @@ export default function SemesterPage() {
   const userCanContribute = meta.university ? canContributeToUniversity(user, meta.university.id) : false;
   const userCanDelete = canDelete(user) && (user?.university?.id === meta.university?.id || user?.role === 'ADMIN');
 
+  const fetchSubjectBookmarkStates = async (subjectIds: string[]) => {
+    if (!user || subjectIds.length === 0) {
+      setSubjectBookmarkStates({});
+      return;
+    }
+
+    try {
+      const response = await api.bookmarks.getFolderStatusesBatch('SUBJECT', subjectIds);
+      const nextStates: Record<string, boolean> = {};
+      for (const subjectId of subjectIds) {
+        nextStates[subjectId] = !!response.statuses?.[subjectId]?.isBookmarked;
+      }
+      setSubjectBookmarkStates(nextStates);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : undefined;
+      if (status !== 401 && status !== 403) {
+        console.error(err);
+      }
+      setSubjectBookmarkStates({});
+    }
+  };
+
   const fetchData = () => {
     Promise.all([
       api.universities.getBySlug(slug),
@@ -40,6 +63,9 @@ export default function SemesterPage() {
       const semester = sems.find((x: any) => x.id === semesterId);
       setMeta({ university: uni, major, semester });
       setSubjects(subs);
+
+      const subjectIds = (subs || []).map((sub: any) => sub.id).filter(Boolean);
+      void fetchSubjectBookmarkStates(subjectIds);
     }).catch((err) => {
       const status = typeof err?.status === 'number' ? err.status : undefined;
       if (status !== 401 && status !== 403) {
@@ -49,7 +75,7 @@ export default function SemesterPage() {
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { if (!authLoading) fetchData(); }, [slug, majorId, semesterId, authLoading]);
+  useEffect(() => { if (!authLoading) fetchData(); }, [slug, majorId, semesterId, authLoading, user?.id]);
 
   const handleAddSubject = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,7 +210,16 @@ export default function SemesterPage() {
                 className="w-full"
               />
               <div className="absolute top-3 left-3 z-40">
-                <FolderBookmarkButton itemType="SUBJECT" itemId={subj.id} compact />
+                <FolderBookmarkButton
+                  itemType="SUBJECT"
+                  itemId={subj.id}
+                  compact
+                  skipStatusFetch
+                  initialIsBookmarked={!!subjectBookmarkStates[subj.id]}
+                  onBookmarkChange={(bookmarked, itemId) => {
+                    setSubjectBookmarkStates((prev) => ({ ...prev, [itemId]: bookmarked }));
+                  }}
+                />
               </div>
               {userCanDelete && (
                 <button
