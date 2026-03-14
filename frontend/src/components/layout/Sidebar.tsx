@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { useSidebar } from './SidebarContext';
-import { api, BOOKMARKS_ENABLED } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useEffect, useState } from 'react';
 import {
   Home, Search, University, Trophy, Shield, User,
@@ -89,10 +89,7 @@ export default function Sidebar() {
 
   // Load bookmark collections when logged in
   useEffect(() => {
-    if (!BOOKMARKS_ENABLED || !user) {
-      setCollections([]);
-      return;
-    }
+    if (!user) return;
     api.bookmarks.listCollections()
       .then(cols => setCollections(cols || []))
       .catch(() => {});
@@ -187,67 +184,66 @@ export default function Sidebar() {
             {/* Profile */}
             <NavItem href="/profile" icon={User} label="My Profile" expanded={isExpanded} active={isActive('/profile')} onClick={() => setOpen(false)} />
 
-            {BOOKMARKS_ENABLED && (
-              <div>
-                <button
-                  onClick={() => setCollectionsOpen(prev => !prev)}
-                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all group relative ${
-                    isActive('/profile')
-                      ? 'text-surface-700 dark:text-surface-300'
-                      : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900 dark:text-surface-400 dark:hover:bg-surface-800/60 dark:hover:text-surface-100'
-                  }`}
-                >
-                  <BookMarked className="h-5 w-5 flex-shrink-0" />
-                  {isExpanded && (
-                    <>
-                      <span className="flex-1 text-left truncate">Collections</span>
-                      {collections.length > 0 && (
-                        <span className="text-xs bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300 rounded-full px-1.5 py-0.5 min-w-[1.25rem] text-center">
-                          {collections.length}
-                        </span>
-                      )}
-                      <ChevronDown className={`h-3.5 w-3.5 ml-1 transition-transform ${collectionsOpen ? 'rotate-180' : ''}`} />
-                    </>
-                  )}
-                  {!isExpanded && (
-                    <span className="absolute left-14 z-50 hidden group-hover:flex items-center whitespace-nowrap rounded-lg bg-surface-900 px-2.5 py-1.5 text-xs text-white dark:bg-surface-100 dark:text-surface-900 shadow-lg pointer-events-none">
-                      Collections
-                    </span>
-                  )}
-                </button>
-
-                {isExpanded && collectionsOpen && (
-                  <div className="ml-4 mt-0.5 space-y-0.5 border-l-2 border-surface-200 dark:border-surface-700 pl-3">
-                    {collections.length === 0 ? (
-                      <p className="px-2 py-1.5 text-xs text-surface-400 dark:text-surface-500">No collections yet</p>
-                    ) : (
-                      collections.map(col => (
-                        <Link
-                          key={col.id}
-                          href="/profile"
-                          onClick={() => setOpen(false)}
-                          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-surface-600 hover:bg-surface-100 hover:text-surface-900 dark:text-surface-400 dark:hover:bg-surface-800/60 dark:hover:text-surface-100 transition-colors"
-                        >
-                          <FolderOpen className="h-3.5 w-3.5 flex-shrink-0 text-amber-500" />
-                          <span className="truncate">{col.name}</span>
-                          {col._count && (
-                            <span className="ml-auto text-surface-400 dark:text-surface-500 text-xs">{col._count.bookmarks}</span>
-                          )}
-                        </Link>
-                      ))
+            {/* My Collections */}
+            <div>
+              <button
+                onClick={() => setCollectionsOpen(prev => !prev)}
+                className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all group relative ${
+                  isActive('/profile')
+                    ? 'text-surface-700 dark:text-surface-300'
+                    : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900 dark:text-surface-400 dark:hover:bg-surface-800/60 dark:hover:text-surface-100'
+                }`}
+              >
+                <BookMarked className="h-5 w-5 flex-shrink-0" />
+                {isExpanded && (
+                  <>
+                    <span className="flex-1 text-left truncate">Collections</span>
+                    {collections.length > 0 && (
+                      <span className="text-xs bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300 rounded-full px-1.5 py-0.5 min-w-[1.25rem] text-center">
+                        {collections.length}
+                      </span>
                     )}
-                    <Link
-                      href="/profile"
-                      onClick={() => setOpen(false)}
-                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/20 transition-colors"
-                    >
-                      <Bookmark className="h-3.5 w-3.5" />
-                      <span>Manage bookmarks</span>
-                    </Link>
-                  </div>
+                    <ChevronDown className={`h-3.5 w-3.5 ml-1 transition-transform ${collectionsOpen ? 'rotate-180' : ''}`} />
+                  </>
                 )}
-              </div>
-            )}
+                {!isExpanded && (
+                  <span className="absolute left-14 z-50 hidden group-hover:flex items-center whitespace-nowrap rounded-lg bg-surface-900 px-2.5 py-1.5 text-xs text-white dark:bg-surface-100 dark:text-surface-900 shadow-lg pointer-events-none">
+                    Collections
+                  </span>
+                )}
+              </button>
+
+              {isExpanded && collectionsOpen && (
+                <div className="ml-4 mt-0.5 space-y-0.5 border-l-2 border-surface-200 dark:border-surface-700 pl-3">
+                  {collections.length === 0 ? (
+                    <p className="px-2 py-1.5 text-xs text-surface-400 dark:text-surface-500">No collections yet</p>
+                  ) : (
+                    collections.map(col => (
+                      <Link
+                        key={col.id}
+                        href="/profile"
+                        onClick={() => setOpen(false)}
+                        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-surface-600 hover:bg-surface-100 hover:text-surface-900 dark:text-surface-400 dark:hover:bg-surface-800/60 dark:hover:text-surface-100 transition-colors"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5 flex-shrink-0 text-amber-500" />
+                        <span className="truncate">{col.name}</span>
+                        {col._count && (
+                          <span className="ml-auto text-surface-400 dark:text-surface-500 text-xs">{col._count.bookmarks}</span>
+                        )}
+                      </Link>
+                    ))
+                  )}
+                  <Link
+                    href="/profile"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/20 transition-colors"
+                  >
+                    <Bookmark className="h-3.5 w-3.5" />
+                    <span>Manage bookmarks</span>
+                  </Link>
+                </div>
+              )}
+            </div>
 
             {/* My University – not for admin */}
             {user.university && user.role !== 'ADMIN' && (

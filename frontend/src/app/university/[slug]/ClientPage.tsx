@@ -47,11 +47,8 @@ export default function UniversityPage() {
     api.universities.getBySlug(slug)
       .then(setUniversity)
       .catch((err) => {
-        const status = typeof err?.status === 'number' ? err.status : undefined;
-        const deniedByMessage = err?.message?.includes('Authentication required') || err?.message?.includes('Access restricted');
-        if (status === 401 || status === 403 || deniedByMessage) {
+        if (err.message?.includes('Authentication required') || err.message?.includes('Access restricted')) {
           setAccessDenied(true);
-          return;
         }
         console.error(err);
       })

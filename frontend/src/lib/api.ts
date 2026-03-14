@@ -1,64 +1,6 @@
 import { createSupabaseClient } from './supabase';
 
-const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim() || '';
-const API_BASE = (() => {
-  if (!configuredApiUrl) return '/api';
-  const normalized = configuredApiUrl.replace(/\/+$/, '');
-  return normalized.endsWith('/api') ? normalized : `${normalized}/api`;
-})();
-
-const BACKEND_BASE = (() => {
-  if (!configuredApiUrl) return 'http://localhost:4000';
-  const normalized = configuredApiUrl.replace(/\/+$/, '');
-  return normalized.endsWith('/api') ? normalized.slice(0, -4) : normalized;
-})();
-
-let refreshPromise: Promise<string | null> | null = null;
-let universitiesListPromise: Promise<any[]> | null = null;
-let universitiesListCache: { data: any[]; expiresAt: number } | null = null;
-const UNIVERSITIES_LIST_CACHE_TTL_MS = 10000;
-const RATE_LIMIT_COOLDOWN_MS = 30000;
-const rateLimitCooldownByRequest = new Map<string, number>();
-export const BOOKMARKS_ENABLED = false;
-
-const AUTHZ_DENIAL_PATTERNS = [
-  /insufficient permissions/i,
-  /access restricted/i,
-  /authentication required for this university/i,
-  /university members/i,
-  /authentication required/i,
-  /forbidden/i,
-];
-
-async function shouldRefreshAfter401(res: Response, hadToken: boolean): Promise<boolean> {
-  if (!hadToken) return false;
-
-  try {
-    const body = await res.clone().json();
-    const message = String(body?.message || body?.error || '');
-    return !AUTHZ_DENIAL_PATTERNS.some((pattern) => pattern.test(message));
-  } catch {
-    // If response body is not JSON, keep the previous behavior and try once.
-    return true;
-  }
-}
-
-async function refreshAccessToken(): Promise<string | null> {
-  if (typeof window === 'undefined') return null;
-
-  if (!refreshPromise) {
-    refreshPromise = (async () => {
-      const supabase = createSupabaseClient();
-      const { data: { session }, error } = await supabase.auth.refreshSession();
-      if (error) return null;
-      return session?.access_token || null;
-    })().finally(() => {
-      refreshPromise = null;
-    });
-  }
-
-  return refreshPromise;
-}
+const API_BASE = '/api';
 
 async function doFetch(url: string, options: RequestInit, token?: string): Promise<Response> {
   const headers: Record<string, string> = {
@@ -77,21 +19,8 @@ async function doFetch(url: string, options: RequestInit, token?: string): Promi
   return fetch(`${API_BASE}${url}`, { ...options, headers });
 }
 
-const getRequestCooldownKey = (url: string, options: RequestInit): string => {
-  const method = String(options.method || 'GET').toUpperCase();
-  return `${method}:${url}`;
-};
-
 async function request<T>(url: string, options: RequestInit = {}, accessToken?: string): Promise<T> {
   let token = accessToken;
-  const requestKey = getRequestCooldownKey(url, options);
-  const cooldownUntil = rateLimitCooldownByRequest.get(requestKey) || 0;
-  if (Date.now() < cooldownUntil) {
-    const err: any = new Error('Too many requests, please try again later.');
-    err.code = 'RATE_LIMIT_COOLDOWN';
-    err.status = 429;
-    throw err;
-  }
 
   // If no token provided, get it from Supabase session
   if (!token && typeof window !== 'undefined') {
@@ -100,34 +29,20 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
     token = session?.access_token || undefined;
   }
 
-  const hadToken = Boolean(token);
-  const isProfileRequest = /^\/auth\/profile(?:$|[/?])/.test(url);
-
   let res = await doFetch(url, options, token);
 
-  // On 401, refresh the Supabase token and retry once.
-  // This covers both implicit session token usage and explicit tokens passed by callers.
-  if (
-    res.status === 401 &&
-    !isProfileRequest &&
-    typeof window !== 'undefined' &&
-    await shouldRefreshAfter401(res, hadToken)
-  ) {
+  // On 401 (not 429 or other errors), try refreshing the Supabase token and retry once
+  if (res.status === 401 && typeof window !== 'undefined' && !accessToken) {
     try {
-      const refreshedToken = await refreshAccessToken();
-      if (refreshedToken) {
-        token = refreshedToken;
+      const supabase = createSupabaseClient();
+      const { data: { session: refreshed } } = await supabase.auth.refreshSession();
+      if (refreshed?.access_token && refreshed.access_token !== token) {
+        token = refreshed.access_token;
         res = await doFetch(url, options, token);
       }
     } catch {
       // Refresh failed — surface original 401
     }
-  }
-
-  if (res.status === 429) {
-    rateLimitCooldownByRequest.set(requestKey, Date.now() + RATE_LIMIT_COOLDOWN_MS);
-  } else if (rateLimitCooldownByRequest.has(requestKey)) {
-    rateLimitCooldownByRequest.delete(requestKey);
   }
 
   if (!res.ok) {
@@ -139,29 +54,6 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
   }
 
   return res.json();
-}
-
-async function getUniversitiesList(): Promise<any[]> {
-  const now = Date.now();
-  if (universitiesListCache && universitiesListCache.expiresAt > now) {
-    return universitiesListCache.data;
-  }
-
-  if (!universitiesListPromise) {
-    universitiesListPromise = request<any[]>('/universities')
-      .then((data) => {
-        universitiesListCache = {
-          data,
-          expiresAt: Date.now() + UNIVERSITIES_LIST_CACHE_TTL_MS,
-        };
-        return data;
-      })
-      .finally(() => {
-        universitiesListPromise = null;
-      });
-  }
-
-  return universitiesListPromise;
 }
 
 export const api = {
@@ -181,7 +73,7 @@ export const api = {
 
   // Universities
   universities: {
-    list: () => getUniversitiesList(),
+    list: () => request<any[]>('/universities'),
     getBySlug: (slug: string) => request<any>(`/universities/${slug}`),
     listPredefined: () => request<any[]>('/universities/predefined'),
     groupStats: () => request<{ currentCount: number; maxCount: number; slotsRemaining: number; isFull: boolean }>('/universities/group-stats'),
@@ -243,7 +135,7 @@ export const api = {
       request<any>(`/structure/subjects/${subjectId}`, { method: 'DELETE' }),
     downloadMajor: async (majorId: string, accessToken: string) => {
       const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
-      const res = await fetch(`${API_BASE}/structure/majors/${majorId}/download`, { headers });
+      const res = await fetch(`${'/api'}/structure/majors/${majorId}/download`, { headers });
       if (!res.ok) throw new Error('Download failed: ' + res.statusText);
       
       const blob = await res.blob();
@@ -258,7 +150,7 @@ export const api = {
     },
     downloadSemester: async (semesterId: string, accessToken: string) => {
       const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
-      const res = await fetch(`${API_BASE}/structure/semesters/${semesterId}/download`, { headers });
+      const res = await fetch(`${'/api'}/structure/semesters/${semesterId}/download`, { headers });
       if (!res.ok) throw new Error('Download failed: ' + res.statusText);
       
       const blob = await res.blob();
@@ -273,7 +165,7 @@ export const api = {
     },
     downloadSubject: async (subjectId: string, accessToken: string) => {
       const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
-      const res = await fetch(`${API_BASE}/structure/subjects/${subjectId}/download`, { headers });
+      const res = await fetch(`${'/api'}/structure/subjects/${subjectId}/download`, { headers });
       if (!res.ok) throw new Error('Download failed: ' + res.statusText);
       
       const blob = await res.blob();
@@ -417,73 +309,39 @@ export const api = {
   },
 
   bookmarks: {
-    listCollections: () =>
-      BOOKMARKS_ENABLED ? request<any[]>('/bookmarks/collections') : Promise.resolve([]),
+    listCollections: () => request<any[]>('/bookmarks/collections'),
     createCollection: (data: { name: string; description?: string }) =>
-      BOOKMARKS_ENABLED
-        ? request<any>('/bookmarks/collections', {
-            method: 'POST',
-            body: JSON.stringify(data),
-          })
-        : Promise.resolve({
-            id: 'bookmarks-disabled',
-            name: data.name,
-            description: data.description || null,
-            _count: { bookmarks: 0 },
-          }),
+      request<any>('/bookmarks/collections', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
     updateCollection: (collectionId: string, data: { name?: string; description?: string | null }) =>
-      BOOKMARKS_ENABLED
-        ? request<any>(`/bookmarks/collections/${collectionId}`, {
-            method: 'PATCH',
-            body: JSON.stringify(data),
-          })
-        : Promise.resolve({ id: collectionId, ...data, _count: { bookmarks: 0 } }),
+      request<any>(`/bookmarks/collections/${collectionId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
     deleteCollection: (collectionId: string) =>
-      BOOKMARKS_ENABLED
-        ? request<{ message: string }>(`/bookmarks/collections/${collectionId}`, {
-            method: 'DELETE',
-          })
-        : Promise.resolve({ message: 'Bookmarks are disabled.' }),
+      request<{ message: string }>(`/bookmarks/collections/${collectionId}`, {
+        method: 'DELETE',
+      }),
     getCollectionMaterials: (collectionId: string) =>
-      BOOKMARKS_ENABLED
-        ? request<{ collection: any; bookmarks: any[]; materials: any[] }>(`/bookmarks/collections/${collectionId}/materials`)
-        : Promise.resolve({ collection: null, bookmarks: [], materials: [] }),
+      request<{ collection: any; bookmarks: any[]; materials: any[] }>(`/bookmarks/collections/${collectionId}/materials`),
     getCollectionItems: (collectionId: string) =>
-      BOOKMARKS_ENABLED
-        ? request<{ collection: any; materials: any[]; folderBookmarks: any[]; totalCount: number }>(`/bookmarks/collections/${collectionId}/items`)
-        : Promise.resolve({ collection: null, materials: [], folderBookmarks: [], totalCount: 0 }),
+      request<{ collection: any; materials: any[]; folderBookmarks: any[]; totalCount: number }>(`/bookmarks/collections/${collectionId}/items`),
     toggle: (materialId: string, collectionId?: string) =>
-      BOOKMARKS_ENABLED
-        ? request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle', {
-            method: 'POST',
-            body: JSON.stringify({ materialId, collectionId }),
-          })
-        : Promise.resolve({ bookmarked: false, message: 'Bookmarks are disabled.' }),
+      request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle', {
+        method: 'POST',
+        body: JSON.stringify({ materialId, collectionId }),
+      }),
     toggleFolder: (itemType: string, itemId: string, collectionId?: string) =>
-      BOOKMARKS_ENABLED
-        ? request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle-folder', {
-            method: 'POST',
-            body: JSON.stringify({ itemType, itemId, collectionId }),
-          })
-        : Promise.resolve({ bookmarked: false, message: 'Bookmarks are disabled.' }),
+      request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle-folder', {
+        method: 'POST',
+        body: JSON.stringify({ itemType, itemId, collectionId }),
+      }),
     getMaterialStatus: (materialId: string) =>
-      BOOKMARKS_ENABLED
-        ? request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/material/${materialId}/status`)
-        : Promise.resolve({ isBookmarked: false, bookmarks: [], collectionIds: [] }),
+      request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/material/${materialId}/status`),
     getFolderStatus: (itemType: string, itemId: string) =>
-      BOOKMARKS_ENABLED
-        ? request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/folder/${itemType}/${itemId}/status`)
-        : Promise.resolve({ isBookmarked: false, bookmarks: [], collectionIds: [] }),
-    getFolderStatusesBatch: (itemType: string, itemIds: string[]) =>
-      BOOKMARKS_ENABLED
-        ? request<{ itemType: string; statuses: Record<string, { isBookmarked: boolean; collectionIds: string[] }> }>('/bookmarks/folder/status-batch', {
-            method: 'POST',
-            body: JSON.stringify({ itemType, itemIds }),
-          })
-        : Promise.resolve({
-            itemType,
-            statuses: Object.fromEntries(itemIds.map((id) => [id, { isBookmarked: false, collectionIds: [] }])),
-          }),
+      request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/folder/${itemType}/${itemId}/status`),
   },
 
   reports: {
@@ -561,7 +419,8 @@ export const api = {
       const supabase = createSupabaseClient();
       const { data: { session } } = await supabase.auth.getSession();
       const token = session?.access_token;
-      const res = await fetch(`${BACKEND_BASE}/api/assignment/questions`, {
+      const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+      const res = await fetch(`${backendUrl}/api/assignment/questions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -594,10 +453,11 @@ export const api = {
       const supabase = createSupabaseClient();
       const { data: { session } } = await supabase.auth.getSession();
       const token = session?.access_token;
+      const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 180_000);
       try {
-        const res = await fetch(`${BACKEND_BASE}/api/assignment/generate`, {
+        const res = await fetch(`${backendUrl}/api/assignment/generate`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

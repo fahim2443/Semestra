@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Bookmark, BookmarkCheck, ChevronDown, FolderOpen } from 'lucide-react';
-import { api, BOOKMARKS_ENABLED } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 type ItemType = 'UNIVERSITY' | 'MAJOR' | 'SEMESTER' | 'SUBJECT';
@@ -13,9 +13,6 @@ interface Props {
   /** compact mode: icon-only button */
   compact?: boolean;
   className?: string;
-  initialIsBookmarked?: boolean;
-  skipStatusFetch?: boolean;
-  onBookmarkChange?: (bookmarked: boolean, itemId: string) => void;
 }
 
 interface Collection {
@@ -23,18 +20,8 @@ interface Collection {
   name: string;
 }
 
-let collectionsCacheByUser: { userId: string; collections: Collection[] } | null = null;
-
-export default function FolderBookmarkButton({
-  itemType,
-  itemId,
-  compact = false,
-  className = '',
-  initialIsBookmarked,
-  skipStatusFetch = false,
-  onBookmarkChange,
-}: Props) {
-  const { user, session } = useAuth();
+export default function FolderBookmarkButton({ itemType, itemId, compact = false, className = '' }: Props) {
+  const { user } = useAuth();
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -43,67 +30,22 @@ export default function FolderBookmarkButton({
   const [showPicker, setShowPicker] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
+    if (!user) { setLoading(false); return; }
 
-    if (!BOOKMARKS_ENABLED) {
-      setLoading(false);
-      setCollections([]);
-      setIsBookmarked(false);
-      setActiveCollectionId(null);
-      return;
-    }
-
-    if (!user || !session?.access_token) {
-      setLoading(false);
-      return;
-    }
-
-    if (skipStatusFetch) {
-      setIsBookmarked(!!initialIsBookmarked);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-
-    const loadStatusOnly = async () => {
-      const status = await api.bookmarks.getFolderStatus(itemType, itemId);
-      if (cancelled) return;
-      setIsBookmarked(status.isBookmarked);
-      setActiveCollectionId(status.collectionIds?.[0] ?? null);
-      setCollections([]);
-    };
-
-    const loadStatusAndCollections = async () => {
-      const statusPromise = api.bookmarks.getFolderStatus(itemType, itemId);
-      const collectionsPromise =
-        collectionsCacheByUser?.userId === user.id
-          ? Promise.resolve(collectionsCacheByUser.collections)
-          : api.bookmarks.listCollections().then((cols) => {
-              const list = cols || [];
-              collectionsCacheByUser = { userId: user.id, collections: list };
-              return list;
-            });
-
-      const [status, cols] = await Promise.all([statusPromise, collectionsPromise]);
-      if (cancelled) return;
-      setIsBookmarked(status.isBookmarked);
-      setActiveCollectionId(status.collectionIds?.[0] ?? null);
-      setCollections(cols || []);
-    };
-
-    (compact ? loadStatusOnly() : loadStatusAndCollections())
+    Promise.all([
+      api.bookmarks.getFolderStatus(itemType, itemId),
+      api.bookmarks.listCollections(),
+    ])
+      .then(([status, cols]) => {
+        setIsBookmarked(status.isBookmarked);
+        setActiveCollectionId(status.collectionIds?.[0] ?? null);
+        setCollections(cols || []);
+      })
       .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      .finally(() => setLoading(false));
+  }, [user, itemType, itemId]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [user, session?.access_token, itemType, itemId, compact, skipStatusFetch, initialIsBookmarked]);
-
-  if (!BOOKMARKS_ENABLED || !user || loading) return null;
+  if (!user || loading) return null;
 
   const handleToggle = async (collectionId?: string) => {
     setToggling(true);
@@ -111,13 +53,8 @@ export default function FolderBookmarkButton({
       const res = await api.bookmarks.toggleFolder(itemType, itemId, collectionId);
       setIsBookmarked(res.bookmarked);
       setActiveCollectionId(res.bookmarked ? (collectionId ?? null) : null);
-      onBookmarkChange?.(res.bookmarked, itemId);
     } catch (err: any) {
-      const status = typeof err?.status === 'number' ? err.status : undefined;
-      // 401/403 can happen briefly during session refresh; avoid noisy console spam.
-      if (status !== 401 && status !== 403) {
-        console.error(err);
-      }
+      console.error(err);
     } finally {
       setToggling(false);
       setShowPicker(false);

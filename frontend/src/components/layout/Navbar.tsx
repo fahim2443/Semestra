@@ -10,7 +10,7 @@ import NotificationBell from '@/components/NotificationBell';
 import { useSidebar } from './SidebarContext';
 
 export default function Navbar() {
-  const { user, session, loading, logout } = useAuth();
+  const { user, logout } = useAuth();
   const { toggleOpen } = useSidebar();
 
   return (
@@ -61,11 +61,6 @@ export default function Navbar() {
                 <LogOut className="h-4 w-4" />
               </button>
             </>
-          ) : (session || loading) ? (
-            <div className="flex items-center gap-2">
-              <ThemeToggle />
-              <span className="text-xs text-surface-500 dark:text-surface-400">Loading profile...</span>
-            </div>
           ) : (
             <div className="flex items-center gap-1">
               <ThemeToggle />

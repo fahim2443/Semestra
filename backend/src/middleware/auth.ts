@@ -12,18 +12,6 @@ export interface AuthPayload {
   role: UserRole;
 }
 
-interface CachedAuthPayload {
-  payload: AuthPayload;
-  expiresAt: number;
-}
-
-// Short-lived in-memory cache to prevent auth call bursts from repeatedly
-// hitting Supabase for the same token on dense pages.
-const AUTH_CACHE_TTL_MS = Number(process.env.AUTH_CACHE_TTL_MS || 15000);
-const AUTH_CACHE_MAX_ENTRIES = Number(process.env.AUTH_CACHE_MAX_ENTRIES || 1000);
-const authPayloadCache = new Map<string, CachedAuthPayload>();
-const inFlightAuthPayloads = new Map<string, Promise<AuthPayload | null>>();
-
 declare global {
   namespace Express {
     interface Request {
@@ -110,74 +98,6 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
   });
 }
 
-function isTokenInvalidError(error: any): boolean {
-  const status = typeof error?.status === 'number' ? error.status : undefined;
-  const code = String(error?.code || '');
-  return status === 401 || status === 403 || code === 'PGRST301';
-}
-
-function getCachedAuthPayload(token: string): AuthPayload | null {
-  const cached = authPayloadCache.get(token);
-  if (!cached) return null;
-
-  if (cached.expiresAt <= Date.now()) {
-    authPayloadCache.delete(token);
-    return null;
-  }
-
-  return cached.payload;
-}
-
-function setCachedAuthPayload(token: string, payload: AuthPayload): void {
-  authPayloadCache.set(token, {
-    payload,
-    expiresAt: Date.now() + AUTH_CACHE_TTL_MS,
-  });
-
-  // Prune oldest entries when cache grows too large.
-  if (authPayloadCache.size > AUTH_CACHE_MAX_ENTRIES) {
-    const oldestKey = authPayloadCache.keys().next().value as string | undefined;
-    if (oldestKey) authPayloadCache.delete(oldestKey);
-  }
-}
-
-async function resolveAuthPayloadFromToken(token: string): Promise<AuthPayload | null> {
-  const cached = getCachedAuthPayload(token);
-  if (cached) return cached;
-
-  const existingPromise = inFlightAuthPayloads.get(token);
-  if (existingPromise) return existingPromise;
-
-  const promise = (async () => {
-    const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(token);
-
-    if (error) throw error;
-    if (!supabaseUser) return null;
-
-    const user = await findOrCreateUser(supabaseUser);
-    if (!user) return null;
-
-    const payload: AuthPayload = {
-      userId: user.id,
-      email: user.email,
-      universityId: user.universityId,
-      majorId: user.majorId,
-      role: user.role as UserRole,
-    };
-
-    setCachedAuthPayload(token, payload);
-    return payload;
-  })();
-
-  inFlightAuthPayloads.set(token, promise);
-
-  try {
-    return await promise;
-  } finally {
-    inFlightAuthPayloads.delete(token);
-  }
-}
-
 export const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const authHeader = req.headers.authorization;
@@ -188,19 +108,42 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 
     const token = authHeader.split(' ')[1];
 
-    const payload = await resolveAuthPayloadFromToken(token);
-    if (!payload) {
+    // Verify the Supabase JWT
+    const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(token);
+
+    if (error || !supabaseUser) {
+      res.status(401).json({ error: 'Invalid or expired token' });
+      return;
+    }
+
+    // Find or create the Prisma user record
+    const user = await findOrCreateUser(supabaseUser);
+    if (!user) {
       res.status(401).json({ error: 'Could not resolve user account' });
       return;
     }
 
-    req.user = payload;
+    req.user = {
+      userId: user.id,
+      email: user.email,
+      universityId: user.universityId,
+      majorId: user.majorId,
+      role: user.role as UserRole,
+    };
 
     next();
   } catch (error: any) {
-    // Distinguish auth errors from infrastructure errors (DB/network/upstream)
-    // using structured status/code only; avoid message-based false positives.
-    if (isTokenInvalidError(error)) {
+    // Distinguish auth errors from infrastructure errors (DB, network)
+    // Auth errors → 401 so client knows token is bad
+    // Infrastructure errors → 503 so client retains session and retries later
+    const isAuthError =
+      error?.message?.includes('expired') ||
+      error?.message?.includes('invalid') ||
+      error?.message?.includes('jwt') ||
+      error?.message?.includes('token') ||
+      error?.code === 'PGRST301';
+
+    if (isAuthError) {
       res.status(401).json({ error: 'Invalid or expired token' });
     } else {
       console.error('Auth middleware infrastructure error:', error?.message || error);
@@ -218,10 +161,22 @@ export const optionalAuth = async (req: Request, res: Response, next: NextFuncti
     }
 
     const token = authHeader.split(' ')[1];
+    const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(token);
 
-    const payload = await resolveAuthPayloadFromToken(token);
-    if (payload) {
-      req.user = payload;
+    if (error || !supabaseUser) {
+      next();
+      return;
+    }
+
+    const user = await findOrCreateUser(supabaseUser);
+    if (user) {
+      req.user = {
+        userId: user.id,
+        email: user.email,
+        universityId: user.universityId,
+        majorId: user.majorId,
+        role: user.role as UserRole,
+      };
     }
 
     next();

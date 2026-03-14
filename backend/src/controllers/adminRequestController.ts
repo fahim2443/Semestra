@@ -1,5 +1,4 @@
 import { Request, Response } from 'express';
-import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { notificationService } from '../services/notificationService';
@@ -121,49 +120,42 @@ export const adminRequestController = {
       where.status = status;
     }
 
-    try {
-      const [requests, total] = await Promise.all([
-        prisma.adminRequest.findMany({
-          where,
-          include: {
-            user: {
-              select: {
-                id: true,
-                email: true,
-                displayName: true,
-                avatarUrl: true,
-                role: true,
-                isVerified: true,
-              },
+    const [requests, total] = await Promise.all([
+      prisma.adminRequest.findMany({
+        where,
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              displayName: true,
+              avatarUrl: true,
+              role: true,
+              isVerified: true,
             },
-            university: { select: { id: true, name: true, slug: true } },
-            major: { select: { id: true, name: true, code: true } },
           },
-          orderBy: { createdAt: 'desc' },
-          skip: (page - 1) * limit,
-          take: limit,
-        }),
-        prisma.adminRequest.count({ where }),
-      ]);
+          university: { select: { id: true, name: true, slug: true } },
+          major: { select: { id: true, name: true, code: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.adminRequest.count({ where }),
+    ]);
 
-      // Also get counts per status
-      const [pendingCount, approvedCount, rejectedCount] = await Promise.all([
-        prisma.adminRequest.count({ where: { status: 'PENDING' } }),
-        prisma.adminRequest.count({ where: { status: 'APPROVED' } }),
-        prisma.adminRequest.count({ where: { status: 'REJECTED' } }),
-      ]);
+    // Also get counts per status
+    const [pendingCount, approvedCount, rejectedCount] = await Promise.all([
+      prisma.adminRequest.count({ where: { status: 'PENDING' } }),
+      prisma.adminRequest.count({ where: { status: 'APPROVED' } }),
+      prisma.adminRequest.count({ where: { status: 'REJECTED' } }),
+    ]);
 
-      res.json({
-        requests,
-        pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
-        counts: { PENDING: pendingCount, APPROVED: approvedCount, REJECTED: rejectedCount },
-      });
-    } catch (error: any) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === 'P2021' || error.code === 'P2022')) {
-        throw new AppError('Admin requests data is unavailable. Please apply the latest database migrations and retry.', 503);
-      }
-      throw error;
-    }
+    res.json({
+      requests,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      counts: { PENDING: pendingCount, APPROVED: approvedCount, REJECTED: rejectedCount },
+    });
   },
 
   /**

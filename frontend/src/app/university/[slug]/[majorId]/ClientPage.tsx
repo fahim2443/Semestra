@@ -40,12 +40,7 @@ export default function MajorPage() {
       const m = uni.majors.find((x: any) => x.id === majorId);
       setMajor(m);
       setSemesters(sems);
-    }).catch((err) => {
-      const status = typeof err?.status === 'number' ? err.status : undefined;
-      if (status !== 401 && status !== 403) {
-        console.error(err);
-      }
-    })
+    }).catch(console.error)
       .finally(() => setLoading(false));
   };
 

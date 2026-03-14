@@ -2,7 +2,7 @@
 
 import { useAuth } from '@/lib/auth';
 import { useEffect, useState } from 'react';
-import { api, BOOKMARKS_ENABLED } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import {
   User, TrendingUp, FileText, ThumbsUp,
@@ -15,7 +15,7 @@ import { BookmarkCollection } from '@/types';
 import { ShimmerButton } from '@/components/ui/shimmer-button';
 
 export default function ProfilePage() {
-  const { user, session, loading: authLoading, logout } = useAuth();
+  const { user, logout } = useAuth();
   const router = useRouter();
   const [recentMaterials, setRecentMaterials] = useState<any[]>([]);
   const [collections, setCollections] = useState<BookmarkCollection[]>([]);
@@ -32,9 +32,7 @@ export default function ProfilePage() {
   const isAdmin = user?.role === 'ADMIN';
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!session) { router.replace('/auth/login'); return; }
-    if (!user) return;
+    if (!user) { router.replace('/auth/login'); return; }
 
     // Only fetch upload stats if user belongs to a university or is admin
     if (!hasUniversity && !isAdmin) {
@@ -46,7 +44,7 @@ export default function ProfilePage() {
       try {
         const [res, collectionList] = await Promise.all([
           api.search({ uploaderId: user.id, limit: '6', sortBy: 'recent' }),
-          BOOKMARKS_ENABLED ? api.bookmarks.listCollections() : Promise.resolve([]),
+          api.bookmarks.listCollections(),
         ]);
         const mats = res.materials || [];
         setRecentMaterials(mats);
@@ -65,12 +63,11 @@ export default function ProfilePage() {
         setLoading(false);
       }
     })();
-  }, [user, session, authLoading, hasUniversity, isAdmin, router]);
+  }, [user]);
 
   useEffect(() => {
-    if (!BOOKMARKS_ENABLED || !selectedCollectionId || !hasUniversity) {
+    if (!selectedCollectionId || !hasUniversity) {
       setCollectionMaterials([]);
-      setCollectionFolders([]);
       return;
     }
 
@@ -91,12 +88,6 @@ export default function ProfilePage() {
   }, [selectedCollectionId, hasUniversity]);
 
   const refreshCollections = async () => {
-    if (!BOOKMARKS_ENABLED) {
-      setCollections([]);
-      setSelectedCollectionId('');
-      return;
-    }
-
     const list = await api.bookmarks.listCollections();
     setCollections(list || []);
     if (!selectedCollectionId && (list || []).length > 0) {
@@ -105,8 +96,6 @@ export default function ProfilePage() {
   };
 
   const handleCreateCollection = async () => {
-    if (!BOOKMARKS_ENABLED) return;
-
     const name = newCollectionName.trim();
     if (!name) return;
     setCreatingCollection(true);
@@ -123,8 +112,6 @@ export default function ProfilePage() {
   };
 
   const handleDeleteCollection = async (collectionId: string) => {
-    if (!BOOKMARKS_ENABLED) return;
-
     if (!confirm('Delete this collection and all bookmarks inside it?')) return;
     try {
       await api.bookmarks.deleteCollection(collectionId);
@@ -137,8 +124,6 @@ export default function ProfilePage() {
   };
 
   const handleRemoveFromCollection = async (materialId: string) => {
-    if (!BOOKMARKS_ENABLED) return;
-
     if (!selectedCollectionId) return;
     try {
       await api.bookmarks.toggle(materialId, selectedCollectionId);
@@ -154,8 +139,6 @@ export default function ProfilePage() {
   };
 
   const handleRemoveFolderFromCollection = async (itemType: string, itemId: string) => {
-    if (!BOOKMARKS_ENABLED) return;
-
     if (!selectedCollectionId) return;
     try {
       await api.bookmarks.toggleFolder(itemType, itemId, selectedCollectionId);
@@ -169,10 +152,6 @@ export default function ProfilePage() {
       console.error(err);
     }
   };
-
-  if (authLoading || (session && !user)) {
-    return <div className="py-10"><p className="text-sm text-surface-500 dark:text-surface-400">Loading profile...</p></div>;
-  }
 
   if (!user) return null;
 
@@ -259,7 +238,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {hasUniversity && BOOKMARKS_ENABLED && (
+      {hasUniversity && (
         <div className="card space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-gray-900 dark:text-surface-50 flex items-center gap-2">

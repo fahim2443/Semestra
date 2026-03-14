@@ -105,12 +105,7 @@ export default function SubjectPage() {
     ]).then(([subj, qp]) => {
       setSubject(subj);
       setQuestionPapers(qp);
-    }).catch((err) => {
-      const status = typeof err?.status === 'number' ? err.status : undefined;
-      if (status !== 401 && status !== 403) {
-        console.error(err);
-      }
-    })
+    }).catch(console.error)
       .finally(() => setLoading(false));
   }, [subjectId, authLoading]);
 

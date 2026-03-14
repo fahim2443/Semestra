@@ -8,34 +8,6 @@ import BrandLogo from '@/components/BrandLogo';
 import Loading from '@/components/ui/circle-unique-load';
 import { ShimmerButton } from '@/components/ui/shimmer-button';
 
-const AUTH_PARAM_KEYS = ['code', 'state', 'error', 'error_description'];
-
-function isPkceCodeVerifierMissingError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  const maybeError = error as { name?: string; message?: string };
-  return (
-    maybeError.name === 'AuthPKCECodeVerifierMissingError' ||
-    /code verifier not found/i.test(maybeError.message || '')
-  );
-}
-
-function clearAuthParamsFromUrl() {
-  if (typeof window === 'undefined') return;
-  const url = new URL(window.location.href);
-  let changed = false;
-
-  for (const key of AUTH_PARAM_KEYS) {
-    if (url.searchParams.has(key)) {
-      url.searchParams.delete(key);
-      changed = true;
-    }
-  }
-
-  if (changed) {
-    window.history.replaceState(window.history.state, '', url.toString());
-  }
-}
-
 export default function AuthCallbackPage() {
   const router = useRouter();
   const [error, setError] = useState('');
@@ -77,59 +49,52 @@ export default function AuthCallbackPage() {
 
     const handleCallback = async () => {
       try {
-        const url = new URL(window.location.href);
-        const hasCode = url.searchParams.has('code');
-        const oauthError = url.searchParams.get('error_description') || url.searchParams.get('error');
+        let email = '';
 
-        if (oauthError) {
-          setError(decodeURIComponent(oauthError));
-          clearAuthParamsFromUrl();
-          return;
+        // ── Step 1: Handle PKCE code exchange (Supabase OAuth flow) ──
+        const url = new URL(window.location.href);
+        const code = url.searchParams.get('code');
+
+        if (code) {
+          // PKCE flow: exchange the ?code= param for a session
+          const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+          if (exchangeError) {
+            console.error('Code exchange failed:', exchangeError.message);
+            // Don't bail yet — fall through to getSession in case tokens are in hash
+          } else if (data.session) {
+            email = data.session.user.email || '';
+          }
         }
 
-        // Supabase client already auto-handles URL session parsing/exchange when detectSessionInUrl=true.
-        // Poll briefly for session availability instead of exchanging code a second time.
-        let email = '';
-        for (let attempt = 0; attempt < 5; attempt++) {
+        // ── Step 2: If no session from code exchange, try getSession ──
+        // (handles hash-based implicit flow, refresh tokens, etc.)
+        if (!email) {
           const { data: { session }, error: sessionError } = await supabase.auth.getSession();
           if (sessionError) {
-            if (isPkceCodeVerifierMissingError(sessionError)) {
-              clearAuthParamsFromUrl();
-
-              // PKCE code can be consumed by a parallel init path; wait briefly for persisted session.
-              if (attempt < 4) {
-                await new Promise(r => setTimeout(r, 500));
-                continue;
-              }
-
-              setError('Sign in link expired or already used. Please log in again.');
-              return;
-            }
-
             setError(sessionError.message);
             return;
           }
-          if (session?.user?.email) {
+          if (session) {
             email = session.user.email || '';
-            break;
           }
-
-          await new Promise(r => setTimeout(r, 500));
         }
 
+        // ── Step 3: Still no session — wait and retry ──
         if (!email) {
-          clearAuthParamsFromUrl();
-          setError(
-            hasCode
-              ? 'Sign in could not be completed. Please try again from the login page.'
-              : 'Unable to complete sign in. Please try logging in again.'
-          );
-          return;
+          await new Promise(r => setTimeout(r, 2000));
+          const { data: { session: retrySession } } = await supabase.auth.getSession();
+          if (retrySession) {
+            email = retrySession.user.email || '';
+          }
         }
 
-        clearAuthParamsFromUrl();
-        const dest = await redirectBasedOnUniversity(email);
-        router.replace(dest);
+        // ── Step 4: Redirect based on university domain ──
+        if (email) {
+          const dest = await redirectBasedOnUniversity(email);
+          router.replace(dest);
+        } else {
+          setError('Unable to complete sign in. Please try logging in again.');
+        }
       } catch (err) {
         console.error('Callback error:', err);
         setError('Something went wrong. Please try again.');
