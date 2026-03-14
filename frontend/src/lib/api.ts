@@ -165,7 +165,7 @@ export const api = {
       request<any>(`/structure/subjects/${subjectId}`, { method: 'DELETE' }),
     downloadMajor: async (majorId: string, accessToken: string) => {
       const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
-      const res = await fetch(`${'/api'}/structure/majors/${majorId}/download`, { headers });
+      const res = await fetch(`${API_BASE}/structure/majors/${majorId}/download`, { headers });
       if (!res.ok) throw new Error('Download failed: ' + res.statusText);
       
       const blob = await res.blob();
@@ -180,7 +180,7 @@ export const api = {
     },
     downloadSemester: async (semesterId: string, accessToken: string) => {
       const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
-      const res = await fetch(`${'/api'}/structure/semesters/${semesterId}/download`, { headers });
+      const res = await fetch(`${API_BASE}/structure/semesters/${semesterId}/download`, { headers });
       if (!res.ok) throw new Error('Download failed: ' + res.statusText);
       
       const blob = await res.blob();
@@ -195,7 +195,7 @@ export const api = {
     },
     downloadSubject: async (subjectId: string, accessToken: string) => {
       const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
-      const res = await fetch(`${'/api'}/structure/subjects/${subjectId}/download`, { headers });
+      const res = await fetch(`${API_BASE}/structure/subjects/${subjectId}/download`, { headers });
       if (!res.ok) throw new Error('Download failed: ' + res.statusText);
       
       const blob = await res.blob();
