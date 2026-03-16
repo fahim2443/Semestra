@@ -81,29 +81,113 @@ app.use('/uploads', express.static(path.resolve(config.upload.dir)));
 // R2 file proxy — serves files when no public R2 URL is configured
 // Use ?download=true&filename=example.pdf to force download with proper name
 app.get('/api/files/:key', async (req, res) => {
-  try {
-    const s3 = getS3Client();
-    const result = await s3.send(
-      new GetObjectCommand({
-        Bucket: config.r2.bucketName,
-        Key: req.params.key,
-      })
-    );
-    if (result.ContentType) res.setHeader('Content-Type', result.ContentType);
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  const rawKey = req.params.key || '';
+  const tryDecode = (value: string): string => {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  };
 
-    // Force download when ?download=true
-    if (req.query.download === 'true') {
-      const filename = (req.query.filename as string) || req.params.key;
-      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
+  const baseKeys = Array.from(
+    new Set(
+      [
+        rawKey,
+        tryDecode(rawKey),
+        rawKey.replace(/\+/g, ' '),
+        tryDecode(rawKey.replace(/\+/g, ' ')),
+      ]
+        .map((k) => k.trim())
+        .filter(Boolean)
+        .map((k) => k.replace(/^\/+/, ''))
+    )
+  );
+
+  // Older deployments or manual uploads sometimes keep objects under a prefix.
+  const keyCandidates = Array.from(
+    new Set(
+      baseKeys.flatMap((k) => [k, `materials/${k}`, `uploads/${k}`, `files/${k}`])
+    )
+  );
+
+  const isNotFound = (err: any): boolean => {
+    const name = err?.name || err?.Code || err?.code;
+    const status = err?.$metadata?.httpStatusCode;
+    return status === 404 || name === 'NotFound' || name === 'NoSuchKey';
+  };
+
+  const isAccessOrConfigError = (err: any): boolean => {
+    const name = err?.name || err?.Code || err?.code;
+    const status = err?.$metadata?.httpStatusCode;
+    return (
+      status === 401 ||
+      status === 403 ||
+      name === 'AccessDenied' ||
+      name === 'InvalidAccessKeyId' ||
+      name === 'SignatureDoesNotMatch' ||
+      name === 'AuthorizationHeaderMalformed' ||
+      name === 'NoSuchBucket'
+    );
+  };
+
+  const s3 = getS3Client();
+  let result: any = null;
+  let resolvedKey: string | null = null;
+  let lastError: any = null;
+
+  for (const candidate of keyCandidates) {
+    try {
+      result = await s3.send(
+        new GetObjectCommand({
+          Bucket: config.r2.bucketName,
+          Key: candidate,
+        })
+      );
+      resolvedKey = candidate;
+      break;
+    } catch (err: any) {
+      lastError = err;
+      if (isNotFound(err)) {
+        continue;
+      }
+      break;
+    }
+  }
+
+  if (!result || !resolvedKey) {
+    const errorContext = {
+      requestedKey: rawKey,
+      bucket: config.r2.bucketName,
+      candidatesTried: keyCandidates,
+      errorName: lastError?.name || lastError?.Code || lastError?.code,
+      errorStatus: lastError?.$metadata?.httpStatusCode,
+      errorMessage: lastError?.message,
+    };
+
+    if (lastError && isAccessOrConfigError(lastError)) {
+      console.error('R2 access/config error while fetching file', errorContext);
+      res.status(503).json({ error: 'Storage temporarily unavailable' });
+      return;
     }
 
-    if (result.ContentLength) res.setHeader('Content-Length', result.ContentLength);
-    const stream = result.Body as any;
-    stream.pipe(res);
-  } catch (err: any) {
+    console.warn('R2 object not found', errorContext);
     res.status(404).json({ error: 'File not found' });
+    return;
   }
+
+  if (result.ContentType) res.setHeader('Content-Type', result.ContentType);
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+
+  // Force download when ?download=true
+  if (req.query.download === 'true') {
+    const filename = (req.query.filename as string) || rawKey;
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
+  }
+
+  if (result.ContentLength) res.setHeader('Content-Length', result.ContentLength);
+  const stream = result.Body as any;
+  stream.pipe(res);
 });
 
 // ─── API Routes ────────────────────────────────────────────────────
