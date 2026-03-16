@@ -54,26 +54,57 @@ export const universityController = {
   },
 
   async list(_req: Request, res: Response): Promise<void> {
-    const universities = await prisma.university.findMany({
-      orderBy: { name: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        emailDomain: true,
-        viewAccess: true,
-        logoUrl: true,
-        description: true,
-        _count: {
-          select: {
-            majors: true,
-            users: true,
-          },
-        },
-      },
-    });
+    const universities = await prisma.$queryRaw<Array<{
+      id: string;
+      name: string;
+      slug: string;
+      emailDomain: string;
+      viewAccess: string;
+      logoUrl: string | null;
+      description: string | null;
+      majorCount: bigint;
+      userCount: bigint;
+    }>>`
+      SELECT
+        u."id",
+        u."name",
+        u."slug",
+        u."emailDomain",
+        u."viewAccess"::text AS "viewAccess",
+        u."logoUrl",
+        u."description",
+        COALESCE(m.cnt, 0)::bigint AS "majorCount",
+        COALESCE(usr.cnt, 0)::bigint AS "userCount"
+      FROM "University" u
+      LEFT JOIN (
+        SELECT "universityId", COUNT(*)::bigint AS cnt
+        FROM "Major"
+        GROUP BY "universityId"
+      ) m ON m."universityId" = u."id"
+      LEFT JOIN (
+        SELECT "universityId", COUNT(*)::bigint AS cnt
+        FROM "User"
+        WHERE "universityId" IS NOT NULL
+        GROUP BY "universityId"
+      ) usr ON usr."universityId" = u."id"
+      ORDER BY u."name" ASC
+    `;
 
-    res.json(universities);
+    res.json(
+      universities.map((u) => ({
+        id: u.id,
+        name: u.name,
+        slug: u.slug,
+        emailDomain: u.emailDomain,
+        viewAccess: u.viewAccess,
+        logoUrl: u.logoUrl,
+        description: u.description,
+        _count: {
+          majors: Number(u.majorCount),
+          users: Number(u.userCount),
+        },
+      }))
+    );
   },
 
   async getBySlug(req: Request, res: Response): Promise<void> {
