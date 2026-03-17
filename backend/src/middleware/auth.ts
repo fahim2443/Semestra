@@ -4,6 +4,18 @@ import prisma from '../config/database';
 
 type UserRole = 'STUDENT' | 'CLASS_REP' | 'UNI_ADMIN' | 'ADMIN';
 const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'fahim2443@gmail.com').toLowerCase();
+const AUTH_TOKEN_CACHE_TTL_MS = parseInt(process.env.AUTH_TOKEN_CACHE_TTL_MS || '120000', 10);
+const AUTH_TOKEN_STALE_GRACE_MS = parseInt(process.env.AUTH_TOKEN_STALE_GRACE_MS || '600000', 10);
+const AUTH_REMOTE_RETRY_COUNT = Math.max(1, parseInt(process.env.AUTH_REMOTE_RETRY_COUNT || '2', 10));
+
+type SupabaseAuthUser = { id: string; email?: string; user_metadata?: any };
+
+interface CachedTokenUser {
+  user: SupabaseAuthUser;
+  expiresAt: number;
+}
+
+const tokenUserCache = new Map<string, CachedTokenUser>();
 
 const getEmailDomain = (email: string): string | null => {
   const at = email.lastIndexOf('@');
@@ -26,9 +38,103 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthPayload;
+      authValidationUnavailable?: boolean;
     }
   }
 }
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const parseJwtExpMs = (token: string): number | null => {
+  try {
+    const payloadRaw = token.split('.')[1];
+    if (!payloadRaw) return null;
+    const padded = payloadRaw.replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(Buffer.from(padded, 'base64').toString('utf8')) as { exp?: number };
+    if (!payload?.exp || typeof payload.exp !== 'number') return null;
+    return payload.exp * 1000;
+  } catch {
+    return null;
+  }
+};
+
+const isAuthError = (error: any): boolean => {
+  const msg = String(error?.message || '').toLowerCase();
+  const code = String(error?.code || '').toUpperCase();
+  return (
+    msg.includes('expired') ||
+    msg.includes('invalid') ||
+    msg.includes('jwt') ||
+    msg.includes('token') ||
+    msg.includes('session') ||
+    error?.status === 401 ||
+    code === 'PGRST301'
+  );
+};
+
+const getFreshCachedUser = (token: string): SupabaseAuthUser | null => {
+  const entry = tokenUserCache.get(token);
+  if (!entry) return null;
+  if (entry.expiresAt > Date.now()) return entry.user;
+  return null;
+};
+
+const getStaleCachedUser = (token: string): SupabaseAuthUser | null => {
+  const entry = tokenUserCache.get(token);
+  if (!entry) return null;
+  const ageMs = Date.now() - entry.expiresAt;
+  if (ageMs >= 0 && ageMs <= AUTH_TOKEN_STALE_GRACE_MS) {
+    return entry.user;
+  }
+  return null;
+};
+
+const setCachedUser = (token: string, user: SupabaseAuthUser): void => {
+  const now = Date.now();
+  const expMs = parseJwtExpMs(token);
+  const ttlFromExp = expMs ? Math.max(5_000, expMs - now - 5_000) : AUTH_TOKEN_CACHE_TTL_MS;
+  const ttl = Math.min(AUTH_TOKEN_CACHE_TTL_MS, ttlFromExp);
+  tokenUserCache.set(token, { user, expiresAt: now + ttl });
+};
+
+const resolveSupabaseUser = async (token: string): Promise<{ user: SupabaseAuthUser | null; error?: any }> => {
+  const cached = getFreshCachedUser(token);
+  if (cached) {
+    return { user: cached };
+  }
+
+  let lastError: any = null;
+
+  for (let attempt = 1; attempt <= AUTH_REMOTE_RETRY_COUNT; attempt++) {
+    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+
+    if (!error && user) {
+      setCachedUser(token, user as SupabaseAuthUser);
+      return { user: user as SupabaseAuthUser };
+    }
+
+    lastError = error || new Error('Token validation failed');
+
+    // Do not retry invalid/expired token responses.
+    if (isAuthError(lastError)) {
+      break;
+    }
+
+    if (attempt < AUTH_REMOTE_RETRY_COUNT) {
+      await delay(100 * attempt);
+    }
+  }
+
+  // If Supabase is temporarily unavailable, use recent stale cache as fallback.
+  if (lastError && !isAuthError(lastError)) {
+    const stale = getStaleCachedUser(token);
+    if (stale) {
+      return { user: stale };
+    }
+  }
+
+  return { user: null, error: lastError };
+};
 
 /**
  * Find or create a Prisma User record linked to the Supabase auth user.
@@ -162,10 +268,13 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 
     const token = authHeader.split(' ')[1];
 
-    // Verify the Supabase JWT
-    const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(token);
-
-    if (error || !supabaseUser) {
+    const { user: supabaseUser, error } = await resolveSupabaseUser(token);
+    if (!supabaseUser) {
+      if (error && !isAuthError(error)) {
+        console.error('Auth middleware token validation unavailable:', error?.message || error);
+        res.status(503).json({ error: 'Service temporarily unavailable' });
+        return;
+      }
       res.status(401).json({ error: 'Invalid or expired token' });
       return;
     }
@@ -190,14 +299,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     // Distinguish auth errors from infrastructure errors (DB, network)
     // Auth errors → 401 so client knows token is bad
     // Infrastructure errors → 503 so client retains session and retries later
-    const isAuthError =
-      error?.message?.includes('expired') ||
-      error?.message?.includes('invalid') ||
-      error?.message?.includes('jwt') ||
-      error?.message?.includes('token') ||
-      error?.code === 'PGRST301';
-
-    if (isAuthError) {
+    if (isAuthError(error)) {
       res.status(401).json({ error: 'Invalid or expired token' });
     } else {
       console.error('Auth middleware infrastructure error:', error?.message || error);
@@ -215,9 +317,12 @@ export const optionalAuth = async (req: Request, res: Response, next: NextFuncti
     }
 
     const token = authHeader.split(' ')[1];
-    const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(token);
+    const { user: supabaseUser, error } = await resolveSupabaseUser(token);
 
-    if (error || !supabaseUser) {
+    if (!supabaseUser) {
+      if (error && !isAuthError(error)) {
+        req.authValidationUnavailable = true;
+      }
       next();
       return;
     }
@@ -234,7 +339,10 @@ export const optionalAuth = async (req: Request, res: Response, next: NextFuncti
     }
 
     next();
-  } catch {
+  } catch (error: any) {
+    if (!isAuthError(error)) {
+      req.authValidationUnavailable = true;
+    }
     next();
   }
 };
@@ -299,6 +407,10 @@ export const requireUniversityAccess = async (req: Request, res: Response, next:
 
   // University-only access: require auth and matching university
   if (!req.user) {
+    if (req.authValidationUnavailable) {
+      res.status(503).json({ error: 'Service temporarily unavailable' });
+      return;
+    }
     res.status(401).json({ error: 'Authentication required for this university' });
     return;
   }
