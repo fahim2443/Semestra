@@ -26,8 +26,8 @@ const NEW_USERS = [
   {
     email: 'admin@du.ac.bd',
     password: 'password123',
-    displayName: 'Admin User',
-    role: 'ADMIN' as const,
+    displayName: 'Demo User',
+    role: 'STUDENT' as const,
   },
   {
     email: 'classrep@du.ac.bd',
@@ -138,7 +138,7 @@ async function main() {
 
     console.log('\n🎉 Done! New test credentials:');
     console.log('─────────────────────────────────────');
-    console.log('  Admin:     admin@du.ac.bd / password123');
+    console.log('  Demo:      admin@du.ac.bd / password123 (STUDENT)');
     console.log('  Class Rep: classrep@du.ac.bd / password123');
     console.log('  Student:   student@du.ac.bd / password123');
     console.log('  Gmail:     (use your own Google account)');

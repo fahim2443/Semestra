@@ -4,6 +4,7 @@ import { AppError } from '../middleware/errorHandler';
 import { notificationService } from '../services/notificationService';
 
 const VALID_ROLES = ['STUDENT', 'CLASS_REP', 'UNI_ADMIN', 'ADMIN'];
+const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'fahim2443@gmail.com').toLowerCase();
 
 export const adminController = {
   /**
@@ -86,6 +87,18 @@ export const adminController = {
     const targetUser = await prisma.user.findUnique({ where: { id: userId } });
     if (!targetUser) {
       throw new AppError('User not found', 404);
+    }
+
+    const targetIsSuperAdmin = targetUser.email.toLowerCase() === SUPER_ADMIN_EMAIL;
+
+    // Single-super-admin policy: only configured email can hold ADMIN.
+    if (role === 'ADMIN' && !targetIsSuperAdmin) {
+      throw new AppError(`Only ${SUPER_ADMIN_EMAIL} can be assigned ADMIN role`, 403);
+    }
+
+    // The configured super admin cannot be downgraded by role edits.
+    if (targetIsSuperAdmin && role !== 'ADMIN') {
+      throw new AppError(`The super admin (${SUPER_ADMIN_EMAIL}) role cannot be changed`, 403);
     }
 
     // ADMIN cannot change role of another ADMIN

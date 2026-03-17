@@ -174,9 +174,9 @@ async function main() {
     update: {},
     create: {
       email: 'admin@du.ac.bd',
-      displayName: 'Admin User',
+      displayName: 'Class Rep User',
       universityId: uni1.id,
-      role: 'ADMIN',
+      role: 'CLASS_REP',
       isVerified: true,
       contributionScore: 100,
     },

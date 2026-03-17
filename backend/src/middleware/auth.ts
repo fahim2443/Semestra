@@ -3,6 +3,7 @@ import { supabaseAdmin } from '../config/supabase';
 import prisma from '../config/database';
 
 type UserRole = 'STUDENT' | 'CLASS_REP' | 'UNI_ADMIN' | 'ADMIN';
+const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'fahim2443@gmail.com').toLowerCase();
 
 const getEmailDomain = (email: string): string | null => {
   const at = email.lastIndexOf('@');
@@ -10,6 +11,8 @@ const getEmailDomain = (email: string): string | null => {
   const domain = email.slice(at + 1).trim().toLowerCase();
   return domain || null;
 };
+
+const isSuperAdminEmail = (email: string): boolean => email.toLowerCase() === SUPER_ADMIN_EMAIL;
 
 export interface AuthPayload {
   userId: string;
@@ -39,13 +42,32 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
   // Try to find by supabaseId first
   let user = await prisma.user.findUnique({ where: { supabaseId: supabaseUser.id } });
   if (user) {
-    // ADMIN (super admin) should NOT be associated with any university
-    if (user.role === 'ADMIN' && user.universityId) {
+    const isSuperAdmin = isSuperAdminEmail(user.email);
+
+    // Enforce single super-admin ownership by email.
+    if (user.role === 'ADMIN' && !isSuperAdmin) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { role: 'STUDENT' },
+      });
+    }
+
+    // Super admin should not be associated with any university/major.
+    if (user.role === 'ADMIN' && isSuperAdmin && (user.universityId || user.majorId)) {
       user = await prisma.user.update({
         where: { id: user.id },
         data: { universityId: null, majorId: null },
       });
     }
+
+    // If the configured super-admin account exists but lacks ADMIN role, restore it.
+    if (user.role !== 'ADMIN' && isSuperAdmin) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { role: 'ADMIN', universityId: null, majorId: null },
+      });
+    }
+
     // Non-admin users should follow their current verified email domain mapping.
     // This self-heals stale/wrong university links when users change email/provider.
     if (user.role !== 'ADMIN') {
@@ -70,10 +92,19 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
   // Try to find by email (pre-existing user before Supabase migration)
   user = await prisma.user.findUnique({ where: { email } });
   if (user) {
+    const isSuperAdmin = isSuperAdminEmail(user.email);
+    const shouldPromoteToAdmin = isSuperAdmin && user.role !== 'ADMIN';
+    const shouldDowngradeAdmin = !isSuperAdmin && user.role === 'ADMIN';
+    const effectiveRole: UserRole = shouldPromoteToAdmin
+      ? 'ADMIN'
+      : shouldDowngradeAdmin
+        ? 'STUDENT'
+        : (user.role as UserRole);
+
     // Link existing user to Supabase and reconcile university by verified email domain.
     // ADMIN (super admin) should NOT be associated with any university.
     const domain = getEmailDomain(email);
-    const university = (user.role !== 'ADMIN' && domain)
+    const university = (effectiveRole !== 'ADMIN' && domain)
       ? await prisma.university.findUnique({ where: { emailDomain: domain } })
       : null;
 
@@ -84,7 +115,9 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
       data: {
         supabaseId: supabaseUser.id,
         isVerified: true,
-        ...(user.role === 'ADMIN'
+        ...(shouldPromoteToAdmin ? { role: 'ADMIN' } : {}),
+        ...(shouldDowngradeAdmin ? { role: 'STUDENT' } : {}),
+        ...(effectiveRole === 'ADMIN'
           ? { universityId: null, majorId: null }
           : shouldMoveUniversity
             ? { universityId: university!.id, majorId: null }
@@ -104,12 +137,15 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
     supabaseUser.user_metadata?.name ||
     email.split('@')[0];
 
+  const isSuperAdmin = isSuperAdminEmail(email);
+
   return prisma.user.create({
     data: {
       supabaseId: supabaseUser.id,
       email,
       displayName,
-      universityId: university?.id || null,
+      universityId: isSuperAdmin ? null : (university?.id || null),
+      ...(isSuperAdmin ? { role: 'ADMIN' as const } : {}),
       isVerified: true, // Supabase already verified the email
       avatarUrl: supabaseUser.user_metadata?.avatar_url || null,
     },

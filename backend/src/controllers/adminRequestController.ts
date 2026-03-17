@@ -6,7 +6,7 @@ import { notificationService } from '../services/notificationService';
 /**
  * Super admin email — only this user can approve/reject admin requests
  */
-const SUPER_ADMIN_EMAIL = 'fahim2443@gmail.com';
+const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'fahim2443@gmail.com').toLowerCase();
 
 export const adminRequestController = {
   /**
