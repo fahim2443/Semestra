@@ -100,7 +100,7 @@ export default function AcademicFileTree() {
   };
 
   return (
-    <div className="hidden xl:flex relative flex-shrink-0 sticky top-14 h-[calc(100vh-3.5rem)]">
+    <div className="hidden lg:flex relative flex-shrink-0 sticky top-14 h-[calc(100vh-3.5rem)]">
       {/* File tree panel */}
       <div
         className={cn(
