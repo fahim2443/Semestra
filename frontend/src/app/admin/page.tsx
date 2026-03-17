@@ -92,7 +92,8 @@ export default function AdminPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, selectedUniversity, session]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, search, selectedUniversity]);
 
   const fetchReports = useCallback(async () => {
     if (!session) return;
@@ -107,7 +108,8 @@ export default function AdminPage() {
     } finally {
       setReportsLoading(false);
     }
-  }, [session, reportStatusFilter, reportPage]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reportStatusFilter, reportPage]);
 
   const fetchAdminRequests = useCallback(async () => {
     if (!session) return;
@@ -122,7 +124,8 @@ export default function AdminPage() {
     } finally {
       setRequestsLoading(false);
     }
-  }, [session, requestStatusFilter, requestPage]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestStatusFilter, requestPage]);
 
   useEffect(() => {
     if (!authLoading && !isAdmin) {
@@ -363,7 +366,7 @@ export default function AdminPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <div className="h-8 w-8 rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center text-brand-700 dark:text-brand-300 font-medium text-sm">
-                            {u.displayName?.[0]?.toUpperCase() || '?'}
+                            {(u.displayName && u.displayName[0]) ? u.displayName[0].toUpperCase() : '?'}
                           </div>
                           <div>
                             <div className="font-medium text-gray-900 dark:text-surface-50 text-sm">{u.displayName}</div>

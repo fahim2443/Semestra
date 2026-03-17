@@ -16,6 +16,26 @@ interface CachedTokenUser {
 }
 
 const tokenUserCache = new Map<string, CachedTokenUser>();
+const TOKEN_CACHE_MAX_SIZE = 10000;
+
+const cleanupTokenCache = () => {
+  const now = Date.now();
+  for (const [key, value] of tokenUserCache.entries()) {
+    if (value.expiresAt < now) {
+      tokenUserCache.delete(key);
+    }
+  }
+  if (tokenUserCache.size > TOKEN_CACHE_MAX_SIZE) {
+    const entries = Array.from(tokenUserCache.entries());
+    entries.sort((a, b) => a[1].expiresAt - b[1].expiresAt);
+    const toRemove = entries.slice(0, entries.length - TOKEN_CACHE_MAX_SIZE);
+    for (const [key] of toRemove) {
+      tokenUserCache.delete(key);
+    }
+  }
+};
+
+setInterval(cleanupTokenCache, 60000);
 
 const getEmailDomain = (email: string): string | null => {
   const at = email.lastIndexOf('@');

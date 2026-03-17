@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { MaterialType, ExamType, DifficultyLevel, MATERIAL_TYPE_LABELS, EXAM_TYPE_LABELS, DIFFICULTY_LABELS } from '@/types';
 import { Upload, X, FileText, Trash2, Files, CheckSquare, Square } from 'lucide-react';
 import { ShimmerButton } from '@/components/ui/shimmer-button';
+import { formatFileSize } from '@/lib/utils';
 
 interface UploadFormProps {
   subjectId: string;
@@ -21,20 +22,12 @@ interface FileEntry {
   id: string;
 }
 
-let fileIdCounter = 0;
-
 function createFileEntry(file: File): FileEntry {
   return {
     file,
     title: file.name.replace(/\.[^.]+$/, ''),
-    id: `file-${++fileIdCounter}`,
+    id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
   };
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export default function UploadForm({ subjectId, topics, onSuccess, onClose, initialFiles }: UploadFormProps) {

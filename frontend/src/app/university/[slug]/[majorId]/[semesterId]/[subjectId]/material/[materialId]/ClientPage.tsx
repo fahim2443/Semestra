@@ -206,7 +206,7 @@ export default function MaterialDetailPage() {
   const sub = material.subject;
   const uni = sub?.semester?.major?.university;
   const canDelete = user && (
-    ['CLASS_REP', 'ADMIN'].includes(user.role)
+    ['CLASS_REP', 'UNI_ADMIN', 'ADMIN'].includes(user.role)
   );
   const isVerified = user?.isVerified;
 
@@ -269,7 +269,7 @@ export default function MaterialDetailPage() {
   };
 
   const canManageComment = (comment: any) =>
-    user && (user.id === comment.authorId || ['ADMIN', 'CLASS_REP'].includes(user.role));
+    user && (user.id === comment.authorId || ['ADMIN', 'UNI_ADMIN', 'CLASS_REP'].includes(user.role));
 
   const handleReport = async (e: React.FormEvent) => {
     e.preventDefault();

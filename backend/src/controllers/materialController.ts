@@ -116,8 +116,24 @@ export const materialController = {
       }
     }
 
-    const parsedChapters = chapters ? (typeof chapters === 'string' ? JSON.parse(chapters) : chapters) : [];
-    const parsedTopicIds = topicIds ? (typeof topicIds === 'string' ? JSON.parse(topicIds) : topicIds) : [];
+    let parsedChapters: string[] = [];
+    if (chapters) {
+      try {
+        parsedChapters = typeof chapters === 'string' ? JSON.parse(chapters) : chapters;
+        if (!Array.isArray(parsedChapters)) parsedChapters = [];
+      } catch {
+        parsedChapters = [];
+      }
+    }
+    let parsedTopicIds: string[] = [];
+    if (topicIds) {
+      try {
+        parsedTopicIds = typeof topicIds === 'string' ? JSON.parse(topicIds) : topicIds;
+        if (!Array.isArray(parsedTopicIds)) parsedTopicIds = [];
+      } catch {
+        parsedTopicIds = [];
+      }
+    }
 
     // Upload file to R2 Storage
     const { publicUrl } = await uploadToStorage(file);
@@ -136,7 +152,10 @@ export const materialController = {
         subjectId,
         uploaderId: req.user!.userId,
         materialType: materialType as MaterialType,
-        examYear: examYear ? parseInt(examYear) : null,
+        examYear: examYear ? (() => {
+          const year = parseInt(examYear);
+          return (year >= 1900 && year <= 2100) ? year : null;
+        })() : null,
         examType: examType ? (examType as ExamType) : null,
         difficultyLevel: difficultyLevel ? (difficultyLevel as DifficultyLevel) : null,
         isImportant: isImportant === 'true' || isImportant === true,
