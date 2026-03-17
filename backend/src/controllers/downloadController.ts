@@ -249,19 +249,43 @@ async function addFileToArchive(
   folderPath: string
 ): Promise<void> {
   try {
-    const storagePath = extractStoragePath(material.fileUrl);
-    if (!storagePath) {
+    const keyCandidates = extractStorageKeyCandidates(material.fileUrl);
+    if (keyCandidates.length === 0) {
       console.warn(`Could not extract storage path from ${material.fileUrl}`);
       return;
     }
 
     const { GetObjectCommand } = await import('@aws-sdk/client-s3');
-    const result = await s3Client.send(
-      new GetObjectCommand({
-        Bucket: config.r2.bucketName,
-        Key: storagePath,
-      })
-    );
+    let result: any = null;
+    let resolvedKey: string | null = null;
+    let lastError: any = null;
+
+    for (const key of keyCandidates) {
+      try {
+        result = await s3Client.send(
+          new GetObjectCommand({
+            Bucket: config.r2.bucketName,
+            Key: key,
+          })
+        );
+        resolvedKey = key;
+        break;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+
+    if (!result || !resolvedKey) {
+      console.error(`Failed to resolve storage key for material ${material.title}`, {
+        fileUrl: material.fileUrl,
+        bucket: config.r2.bucketName,
+        keyCandidates,
+        errorName: lastError?.name || lastError?.Code || lastError?.code,
+        errorStatus: lastError?.$metadata?.httpStatusCode,
+        errorMessage: lastError?.message,
+      });
+      return;
+    }
 
     const sanitizedFilename = sanitizeFilename(material.originalFileName || material.title);
     const archivePath = `${folderPath}/${sanitizedFilename}`;
@@ -274,26 +298,87 @@ async function addFileToArchive(
 }
 
 /**
- * Extract the storage path (object key) from a file URL.
+ * Extract candidate storage keys (object keys) from a file URL.
  */
-function extractStoragePath(fileUrl: string): string | null {
-  if (!fileUrl) return null;
+function extractStorageKeyCandidates(fileUrl: string): string[] {
+  if (!fileUrl) return [];
+
+  const candidates = new Set<string>();
+
+  const pushKey = (value: string | null | undefined) => {
+    if (!value) return;
+
+    let normalized = value.split('?')[0].split('#')[0].trim();
+    if (!normalized) return;
+
+    // Ignore full URLs at this stage; we only store object keys.
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(normalized)) return;
+
+    normalized = normalized.replace(/^\/+/, '');
+
+    // Handle accidental "api/files/<key>" forms.
+    if (normalized.startsWith('api/files/')) {
+      normalized = normalized.slice('api/files/'.length);
+    }
+
+    if (!normalized) return;
+
+    try {
+      normalized = decodeURIComponent(normalized);
+    } catch {
+      // Keep raw value if decode fails.
+    }
+
+    candidates.add(normalized);
+  };
 
   // Our proxy endpoint: /api/files/<key>
   if (fileUrl.startsWith('/api/files/')) {
-    return fileUrl.replace('/api/files/', '');
+    pushKey(fileUrl.replace('/api/files/', ''));
+  }
+
+  // Absolute app URL can contain /api/files/<key>
+  const proxyMarker = '/api/files/';
+  const proxyIdx = fileUrl.indexOf(proxyMarker);
+  if (proxyIdx !== -1) {
+    pushKey(fileUrl.substring(proxyIdx + proxyMarker.length));
   }
 
   // R2 public URL: https://<custom-domain>/<key>
   if (config.r2.publicUrl && fileUrl.startsWith(config.r2.publicUrl)) {
-    return fileUrl.replace(`${config.r2.publicUrl}/`, '');
+    pushKey(fileUrl.replace(`${config.r2.publicUrl}/`, ''));
   }
 
   // R2 dev URL: https://pub-<hash>.r2.dev/<key>
   const match = fileUrl.match(/https:\/\/pub-[^.]+\.r2\.dev\/(.+)/);
-  if (match) return match[1];
+  if (match) pushKey(match[1]);
 
-  return null;
+  // Legacy Supabase public storage URL
+  const supabaseMarker = '/storage/v1/object/public/materials/';
+  const supabaseIdx = fileUrl.indexOf(supabaseMarker);
+  if (supabaseIdx !== -1) {
+    pushKey(fileUrl.substring(supabaseIdx + supabaseMarker.length));
+  }
+
+  // Generic absolute URL fallback: use pathname as key
+  try {
+    const parsed = new URL(fileUrl);
+    pushKey(parsed.pathname);
+  } catch {
+    // Not a URL; treat as raw key.
+    pushKey(fileUrl);
+  }
+
+  // Try common prefixes used across environments/deployments.
+  const expanded = new Set<string>();
+  for (const key of candidates) {
+    expanded.add(key);
+    if (!key.startsWith('materials/')) expanded.add(`materials/${key}`);
+    if (!key.startsWith('uploads/')) expanded.add(`uploads/${key}`);
+    if (!key.startsWith('files/')) expanded.add(`files/${key}`);
+  }
+
+  return Array.from(expanded);
 }
 
 /**
