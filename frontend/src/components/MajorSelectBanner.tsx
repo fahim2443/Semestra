@@ -13,10 +13,11 @@ interface Major {
 }
 
 export default function MajorSelectBanner() {
-  const { user, refreshProfile } = useAuth();
+  const { user, session, refreshProfile } = useAuth();
   const [majors, setMajors] = useState<Major[]>([]);
   const [selectedMajorId, setSelectedMajorId] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadingMajors, setLoadingMajors] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState('');
 
@@ -25,12 +26,33 @@ export default function MajorSelectBanner() {
     && user.role !== 'ADMIN';
 
   useEffect(() => {
-    if (shouldShow && user.university) {
-      api.structure.getMajors(user.university.id)
-        .then((data) => setMajors(data))
-        .catch(console.error);
-    }
-  }, [shouldShow, user?.university?.id]);
+    if (!shouldShow || !user?.university || !session?.access_token) return;
+
+    let cancelled = false;
+    setLoadingMajors(true);
+    setError('');
+
+    api.structure.getMajors(user.university.id)
+      .then((data) => {
+        if (cancelled) return;
+        setMajors(data || []);
+        if ((data || []).length === 1) {
+          setSelectedMajorId(data[0].id);
+        }
+      })
+      .catch((err: any) => {
+        if (cancelled) return;
+        setMajors([]);
+        setError(err?.message || 'Could not load majors. Please refresh and try again.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingMajors(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldShow, user?.university?.id, user?.id, session?.access_token]);
 
   if (!shouldShow) return null;
 
@@ -65,6 +87,7 @@ export default function MajorSelectBanner() {
                 value={selectedMajorId}
                 onChange={(e) => setSelectedMajorId(e.target.value)}
                 className="input-field pr-8 text-sm w-full appearance-none"
+                disabled={loadingMajors}
               >
                 <option value="">Choose a major...</option>
                 {majors.map((m) => (
@@ -77,12 +100,18 @@ export default function MajorSelectBanner() {
             </div>
             <ShimmerButton
               onClick={handleSubmit}
-              disabled={!selectedMajorId || loading}
+              disabled={!selectedMajorId || loading || loadingMajors}
               className="text-sm px-4 py-2 disabled:opacity-50"
             >
               {loading ? 'Saving...' : 'Confirm'}
             </ShimmerButton>
           </div>
+          {loadingMajors && <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">Loading available majors...</p>}
+          {!loadingMajors && majors.length === 0 && !error && (
+            <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+              No majors are available yet for your university. Please ask your class rep to add one.
+            </p>
+          )}
           {error && <p className="text-xs text-red-600 dark:text-red-400 mt-1">{error}</p>}
         </div>
         <button

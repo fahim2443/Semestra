@@ -53,11 +53,10 @@ function buildTree(
 export default function AcademicFileTree() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user, session, loading: authLoading } = useAuth();
   const [hierarchy, setHierarchy] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [slug, setSlug] = useState<string | null>(null);
 
   // Extract university slug from path: /university/[slug]/...
   const universitySlug = useMemo(() => {
@@ -67,28 +66,27 @@ export default function AcademicFileTree() {
 
   // Fetch hierarchy when on a university page
   useEffect(() => {
-    if (!universitySlug || authLoading) return;
+    if (!universitySlug || authLoading || !session?.access_token) return;
 
-    // If slug changed, re-fetch
-    if (universitySlug !== slug) {
-      setSlug(universitySlug);
-      setLoading(true);
-      api.universities.getBySlug(universitySlug)
-        .then((uni) => {
-          if (uni?.id) {
-            return api.structure.getHierarchy(uni.id);
-          }
-          return [];
-        })
-        .then((data) => {
-          setHierarchy(data || []);
-        })
-        .catch(() => {
-          setHierarchy(null);
-        })
-        .finally(() => setLoading(false));
-    }
-  }, [universitySlug, authLoading, slug]);
+    let cancelled = false;
+    setLoading(true);
+
+    api.universities.getBySlug(universitySlug)
+      .then((uni) => (uni?.id ? api.structure.getHierarchy(uni.id) : []))
+      .then((data) => {
+        if (!cancelled) setHierarchy(data || []);
+      })
+      .catch(() => {
+        if (!cancelled) setHierarchy([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [universitySlug, authLoading, session?.access_token, user?.id]);
 
   // Don't render if not on university pages
   if (!universitySlug) return null;
