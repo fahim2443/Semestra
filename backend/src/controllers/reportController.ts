@@ -174,7 +174,30 @@ export const reportController = {
   async checkReport(req: Request, res: Response, next: NextFunction) {
     try {
       const reporterId = (req as any).user?.userId as string;
-      const { materialId } = req.params;
+      const materialIdParam = req.params.materialId;
+      const materialId = Array.isArray(materialIdParam) ? materialIdParam[0] : materialIdParam;
+
+      if (!reporterId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      if (!materialId) {
+        return res.status(400).json({ error: 'materialId is required' });
+      }
+
+      // Check if material exists first
+      const material = await prisma.material.findUnique({
+        where: { id: materialId },
+        select: { id: true, isDeleted: true },
+      });
+
+      if (!material) {
+        return res.status(404).json({ error: 'Material not found', reported: false, report: null });
+      }
+
+      if (material.isDeleted) {
+        return res.status(410).json({ error: 'Material has been deleted', reported: false, report: null });
+      }
 
       const report = await (prisma as any).report.findUnique({
         where: { materialId_reporterId: { materialId, reporterId } },

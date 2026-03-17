@@ -110,25 +110,35 @@ export const universityController = {
   async getBySlug(req: Request, res: Response): Promise<void> {
     const slug = getStringParam(req.params.slug);
 
-    const university = await prisma.university.findUnique({
-      where: { slug },
-      include: {
-        majors: {
-          orderBy: { name: 'asc' },
-          include: {
-            _count: { select: { semesters: true } },
-            semesters: {
-              take: 5,
-              orderBy: { number: 'asc' },
-              select: { id: true, name: true, number: true },
+    if (!slug) {
+      throw new AppError('University slug is required', 400);
+    }
+
+    let university;
+    try {
+      university = await prisma.university.findUnique({
+        where: { slug },
+        include: {
+          majors: {
+            orderBy: { name: 'asc' },
+            include: {
+              _count: { select: { semesters: true } },
+              semesters: {
+                take: 5,
+                orderBy: { number: 'asc' },
+                select: { id: true, name: true, number: true },
+              },
             },
           },
+          _count: {
+            select: { users: true },
+          },
         },
-        _count: {
-          select: { users: true },
-        },
-      },
-    });
+      });
+    } catch (dbError: any) {
+      console.error('Database error fetching university by slug:', slug, dbError?.message);
+      throw new AppError('Unable to fetch university data. Please try again.', 503);
+    }
 
     if (!university) {
       throw new AppError('University not found', 404);

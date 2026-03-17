@@ -997,6 +997,20 @@ export const materialController = {
   async getVersionHistory(req: Request, res: Response): Promise<void> {
     const materialId = getStringParam(req.params.materialId);
 
+    // Check material exists first to return proper 404
+    const material = await prisma.material.findUnique({
+      where: { id: materialId },
+      select: { id: true, isDeleted: true },
+    });
+
+    if (!material) {
+      throw new AppError('Material not found', 404);
+    }
+
+    if (material.isDeleted) {
+      throw new AppError('Material has been deleted', 410);
+    }
+
     const versions = await prisma.materialVersion.findMany({
       where: { materialId },
       orderBy: { versionNumber: 'desc' },
@@ -1011,6 +1025,20 @@ export const materialController = {
     const materialId = getStringParam(req.params.materialId);
     const page = parseInt(req.query.page as string) || 1;
     const limit = parseInt(req.query.limit as string) || 50;
+
+    // Check material exists first to return proper 404
+    const material = await prisma.material.findUnique({
+      where: { id: materialId },
+      select: { id: true, isDeleted: true },
+    });
+
+    if (!material) {
+      throw new AppError('Material not found', 404);
+    }
+
+    if (material.isDeleted) {
+      throw new AppError('Material has been deleted', 410);
+    }
 
     const result = await activityService.getMaterialLogs(materialId, page, limit);
     res.json(result);

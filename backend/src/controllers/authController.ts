@@ -22,31 +22,41 @@ export const authController = {
   },
 
   async getProfile(req: Request, res: Response): Promise<void> {
-    const user = await prisma.user.findUnique({
-      where: { id: req.user!.userId },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        role: true,
-        isVerified: true,
-        contributionScore: true,
-        avatarUrl: true,
-        createdAt: true,
-        university: {
-          select: { id: true, name: true, slug: true },
-        },
-        major: {
-          select: { id: true, name: true, code: true },
-        },
-        _count: {
-          select: {
-            materials: { where: { isDeleted: false } },
-            upvotes: true,
+    if (!req.user?.userId) {
+      throw new AppError('Authentication required', 401);
+    }
+
+    let user;
+    try {
+      user = await prisma.user.findUnique({
+        where: { id: req.user.userId },
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          role: true,
+          isVerified: true,
+          contributionScore: true,
+          avatarUrl: true,
+          createdAt: true,
+          university: {
+            select: { id: true, name: true, slug: true },
+          },
+          major: {
+            select: { id: true, name: true, code: true },
+          },
+          _count: {
+            select: {
+              materials: { where: { isDeleted: false } },
+              upvotes: true,
+            },
           },
         },
-      },
-    });
+      });
+    } catch (dbError: any) {
+      console.error('Database error fetching profile:', req.user.userId, dbError?.message);
+      throw new AppError('Unable to fetch profile. Please try again.', 503);
+    }
 
     if (!user) {
       throw new AppError('User not found', 404);

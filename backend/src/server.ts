@@ -33,7 +33,8 @@ import materialRoutes from './routes/material';
 import searchRoutes from './routes/search';
 import leaderboardRoutes from './routes/leaderboard';
 import adminRoutes from './routes/admin';
-import bookmarkRoutes from './routes/bookmark';
+// Bookmark feature removed - was causing auth cascade failures
+// import bookmarkRoutes from './routes/bookmark';
 import requestRoutes from './routes/request';
 import commentRoutes from './routes/comment';
 import reportRoutes from './routes/report';
@@ -249,7 +250,10 @@ app.use('/api/materials', materialRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/admin', adminRoutes);
-app.use('/api/bookmarks', bookmarkRoutes);
+// Bookmark feature removed - returns 410 Gone to stop client retries
+app.use('/api/bookmarks', (_req, res) => {
+  res.status(410).json({ error: 'Bookmark feature has been removed', code: 'FEATURE_REMOVED' });
+});
 app.use('/api/requests', requestRoutes);
 app.use('/api/comments', commentRoutes);
 app.use('/api/reports', reportRoutes);

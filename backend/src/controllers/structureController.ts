@@ -201,23 +201,43 @@ export const structureController = {
   async getFullHierarchy(req: Request, res: Response): Promise<void> {
     const universityId = getStringParam(req.params.universityId);
 
-    const hierarchy = await prisma.major.findMany({
-      where: { universityId },
-      orderBy: { name: 'asc' },
-      include: {
-        semesters: {
-          orderBy: { number: 'asc' },
-          include: {
-            subjects: {
-              orderBy: { name: 'asc' },
-              include: {
-                _count: { select: { materials: { where: { isDeleted: false } } } },
+    if (!universityId) {
+      throw new AppError('University ID is required', 400);
+    }
+
+    // Verify university exists first
+    const university = await prisma.university.findUnique({
+      where: { id: universityId },
+      select: { id: true },
+    });
+
+    if (!university) {
+      throw new AppError('University not found', 404);
+    }
+
+    let hierarchy;
+    try {
+      hierarchy = await prisma.major.findMany({
+        where: { universityId },
+        orderBy: { name: 'asc' },
+        include: {
+          semesters: {
+            orderBy: { number: 'asc' },
+            include: {
+              subjects: {
+                orderBy: { name: 'asc' },
+                include: {
+                  _count: { select: { materials: { where: { isDeleted: false } } } },
+                },
               },
             },
           },
         },
-      },
-    });
+      });
+    } catch (dbError: any) {
+      console.error('Database error fetching hierarchy for university:', universityId, dbError?.message);
+      throw new AppError('Unable to fetch university structure. Please try again.', 503);
+    }
 
     res.json(hierarchy);
   },

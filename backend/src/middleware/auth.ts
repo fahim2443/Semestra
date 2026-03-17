@@ -314,7 +314,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
   try {
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
-      res.status(401).json({ error: 'Authentication required' });
+      res.status(401).json({ error: 'Authentication required', retryable: false });
       return;
     }
 
@@ -324,17 +324,17 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     if (!supabaseUser) {
       if (error && !isAuthError(error)) {
         console.error('Auth middleware token validation unavailable:', error?.message || error);
-        res.status(503).json({ error: 'Service temporarily unavailable' });
+        res.status(503).json({ error: 'Service temporarily unavailable', retryable: true });
         return;
       }
-      res.status(401).json({ error: 'Invalid or expired token' });
+      res.status(401).json({ error: 'Invalid or expired token', retryable: false });
       return;
     }
 
     // Find or create the Prisma user record
     const user = await findOrCreateUser(supabaseUser);
     if (!user) {
-      res.status(401).json({ error: 'Could not resolve user account' });
+      res.status(401).json({ error: 'Could not resolve user account', retryable: false });
       return;
     }
 
@@ -352,10 +352,10 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     // Auth errors → 401 so client knows token is bad
     // Infrastructure errors → 503 so client retains session and retries later
     if (isAuthError(error)) {
-      res.status(401).json({ error: 'Invalid or expired token' });
+      res.status(401).json({ error: 'Invalid or expired token', retryable: false });
     } else {
       console.error('Auth middleware infrastructure error:', error?.message || error);
-      res.status(503).json({ error: 'Service temporarily unavailable' });
+      res.status(503).json({ error: 'Service temporarily unavailable', retryable: true });
     }
   }
 };
@@ -402,11 +402,11 @@ export const optionalAuth = async (req: Request, res: Response, next: NextFuncti
 export const requireRole = (...roles: UserRole[]) => {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
-      res.status(401).json({ error: 'Authentication required' });
+      res.status(401).json({ error: 'Authentication required', retryable: false });
       return;
     }
     if (!roles.includes(req.user.role)) {
-      res.status(403).json({ error: 'Insufficient permissions' });
+      res.status(403).json({ error: 'Insufficient permissions', retryable: false });
       return;
     }
     next();
@@ -415,7 +415,7 @@ export const requireRole = (...roles: UserRole[]) => {
 
 export const requireVerified = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   if (!req.user) {
-    res.status(401).json({ error: 'Authentication required' });
+    res.status(401).json({ error: 'Authentication required', retryable: false });
     return;
   }
 
@@ -425,7 +425,7 @@ export const requireVerified = async (req: Request, res: Response, next: NextFun
   });
 
   if (!user?.isVerified) {
-    res.status(403).json({ error: 'Email verification required' });
+    res.status(403).json({ error: 'Email verification required', retryable: false });
     return;
   }
 
@@ -448,7 +448,7 @@ export const requireUniversityAccess = async (req: Request, res: Response, next:
   });
 
   if (!university) {
-    res.status(404).json({ error: 'University not found' });
+    res.status(404).json({ error: 'University not found', retryable: false });
     return;
   }
 
@@ -460,15 +460,15 @@ export const requireUniversityAccess = async (req: Request, res: Response, next:
   // University-only access: require auth and matching university
   if (!req.user) {
     if (req.authValidationUnavailable) {
-      res.status(503).json({ error: 'Service temporarily unavailable' });
+      res.status(503).json({ error: 'Service temporarily unavailable', retryable: true });
       return;
     }
-    res.status(401).json({ error: 'Authentication required for this university' });
+    res.status(401).json({ error: 'Authentication required for this university', retryable: false });
     return;
   }
 
   if (req.user.universityId !== university.id && req.user.role !== 'ADMIN') {
-    res.status(403).json({ error: 'Access restricted to university members' });
+    res.status(403).json({ error: 'Access restricted to university members', retryable: false });
     return;
   }
 
@@ -483,7 +483,7 @@ export const requireUniversityAccess = async (req: Request, res: Response, next:
  */
 export const requireUniversityMember = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   if (!req.user) {
-    res.status(401).json({ error: 'Authentication required' });
+    res.status(401).json({ error: 'Authentication required', retryable: false });
     return;
   }
 
@@ -495,7 +495,7 @@ export const requireUniversityMember = async (req: Request, res: Response, next:
 
   // Gmail / non-university user can never create or modify structure
   if (!req.user.universityId) {
-    res.status(403).json({ error: 'You must belong to a university to perform this action' });
+    res.status(403).json({ error: 'You must belong to a university to perform this action', retryable: false });
     return;
   }
 
@@ -527,7 +527,7 @@ export const requireUniversityMember = async (req: Request, res: Response, next:
   }
 
   if (targetUniversityId && req.user.universityId !== targetUniversityId) {
-    res.status(403).json({ error: 'You can only modify structure within your own university' });
+    res.status(403).json({ error: 'You can only modify structure within your own university', retryable: false });
     return;
   }
 
