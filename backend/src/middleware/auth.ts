@@ -4,6 +4,13 @@ import prisma from '../config/database';
 
 type UserRole = 'STUDENT' | 'CLASS_REP' | 'UNI_ADMIN' | 'ADMIN';
 
+const getEmailDomain = (email: string): string | null => {
+  const at = email.lastIndexOf('@');
+  if (at === -1) return null;
+  const domain = email.slice(at + 1).trim().toLowerCase();
+  return domain || null;
+};
+
 export interface AuthPayload {
   userId: string;
   email: string;
@@ -39,15 +46,20 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
         data: { universityId: null, majorId: null },
       });
     }
-    // Non-admin without university: try to auto-associate from email domain
-    if (!user.universityId && user.role !== 'ADMIN') {
-      const domain = email.split('@')[1];
+    // Non-admin users should follow their current verified email domain mapping.
+    // This self-heals stale/wrong university links when users change email/provider.
+    if (user.role !== 'ADMIN') {
+      const domain = getEmailDomain(email);
       if (domain) {
         const university = await prisma.university.findUnique({ where: { emailDomain: domain } });
-        if (university) {
+        if (university && user.universityId !== university.id) {
           user = await prisma.user.update({
             where: { id: user.id },
-            data: { universityId: university.id },
+            data: {
+              universityId: university.id,
+              // Prevent cross-university stale major references.
+              ...(user.majorId ? { majorId: null } : {}),
+            },
           });
         }
       }
@@ -58,25 +70,31 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
   // Try to find by email (pre-existing user before Supabase migration)
   user = await prisma.user.findUnique({ where: { email } });
   if (user) {
-    // Link existing user to Supabase + auto-associate university if missing
-    // ADMIN (super admin) should NOT be auto-associated with any university
-    const domain = email.split('@')[1];
-    const university = (!user.universityId && user.role !== 'ADMIN' && domain)
+    // Link existing user to Supabase and reconcile university by verified email domain.
+    // ADMIN (super admin) should NOT be associated with any university.
+    const domain = getEmailDomain(email);
+    const university = (user.role !== 'ADMIN' && domain)
       ? await prisma.university.findUnique({ where: { emailDomain: domain } })
       : null;
+
+    const shouldMoveUniversity = !!(university && user.universityId !== university.id);
 
     return prisma.user.update({
       where: { id: user.id },
       data: {
         supabaseId: supabaseUser.id,
         isVerified: true,
-        ...(university ? { universityId: university.id } : {}),
+        ...(user.role === 'ADMIN'
+          ? { universityId: null, majorId: null }
+          : shouldMoveUniversity
+            ? { universityId: university!.id, majorId: null }
+            : {}),
       },
     });
   }
 
   // New user — auto-detect university from email domain
-  const domain = email.split('@')[1];
+  const domain = getEmailDomain(email);
   const university = domain
     ? await prisma.university.findUnique({ where: { emailDomain: domain } })
     : null;
