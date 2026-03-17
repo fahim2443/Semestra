@@ -43,6 +43,10 @@ import assignmentRoutes from './routes/assignment';
 
 const app = express();
 
+// Respect proxy headers from Netlify/Cloudflare so req.ip and rate-limit keys
+// can resolve the real client IP instead of a shared edge/proxy address.
+app.set('trust proxy', true);
+
 // ─── Global Middleware ─────────────────────────────────────────────
 
 app.use(helmet({
@@ -65,12 +69,45 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Rate limiting — generous for normal usage, Supabase handles actual auth throttling
+const getHeaderValue = (value: string | string[] | undefined): string | null => {
+  if (!value) return null;
+  const raw = Array.isArray(value) ? value[0] : value;
+  const first = raw.split(',')[0]?.trim();
+  return first || null;
+};
+
+const normalizeIp = (ip: string | null | undefined): string | null => {
+  if (!ip) return null;
+  const cleaned = ip.replace(/^::ffff:/, '').trim();
+  return cleaned || null;
+};
+
+const getClientIp = (req: express.Request): string => {
+  const headerIp =
+    getHeaderValue(req.headers['x-nf-client-connection-ip']) ||
+    getHeaderValue(req.headers['cf-connecting-ip']) ||
+    getHeaderValue(req.headers['x-real-ip']) ||
+    getHeaderValue(req.headers['x-forwarded-for']);
+
+  return normalizeIp(headerIp) || normalizeIp(req.ip) || normalizeIp(req.socket.remoteAddress) || 'unknown';
+};
+
+const getRateLimitBucket = (req: express.Request): string => {
+  const pathOnly = (req.originalUrl || req.path || '').split('?')[0] || '';
+  const withoutApiPrefix = pathOnly.startsWith('/api/') ? pathOnly.slice(4) : pathOnly;
+  const firstSegment = withoutApiPrefix.split('/').filter(Boolean)[0] || 'root';
+  return firstSegment.toLowerCase();
+};
+
+// Rate limiting — proxy-safe and segmented by API area to avoid unrelated traffic
+// starving login/profile calls for the same user/IP bucket.
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 300,
+  max: parseInt(process.env.RATE_LIMIT_MAX || '600', 10),
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => `${getRateLimitBucket(req)}:${getClientIp(req)}`,
+  skip: (req) => req.path === '/health',
   message: { error: 'Too many requests, please try again later.' },
 });
 app.use('/api/', limiter);

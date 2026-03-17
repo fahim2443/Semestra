@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { createSupabaseClient } from './supabase';
 import { api } from '@/lib/api';
@@ -28,33 +28,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const inFlightProfiles = useRef<Map<string, Promise<void>>>(new Map());
+  const lastProfileLoadAt = useRef<Map<string, number>>(new Map());
 
   // Load profile from backend using Supabase access token
   const loadProfile = async (accessToken: string) => {
-    try {
-      const profile = await api.auth.getProfile(accessToken);
-      setUser(profile);
-    } catch (err: any) {
-      // If 401 (not 429/rate-limited), the token might be expired – try refreshing once
-      if (err?.status === 401 || err?.message?.includes('expired')) {
-        try {
-          const { data: { session: refreshed } } = await supabase.auth.refreshSession();
-          if (refreshed?.access_token && refreshed.access_token !== accessToken) {
-            const profile = await api.auth.getProfile(refreshed.access_token);
-            setSession(refreshed);
-            setUser(profile);
-            return;
+    const now = Date.now();
+    const lastRun = lastProfileLoadAt.current.get(accessToken) || 0;
+    const cooldownMs = 800;
+
+    // Dedupe rapid duplicate calls for the same token.
+    if (now - lastRun < cooldownMs) {
+      const pending = inFlightProfiles.current.get(accessToken);
+      if (pending) {
+        await pending;
+      }
+      return;
+    }
+
+    const pending = inFlightProfiles.current.get(accessToken);
+    if (pending) {
+      await pending;
+      return;
+    }
+
+    const task = (async () => {
+      try {
+        const profile = await api.auth.getProfile(accessToken);
+        setUser(profile);
+        lastProfileLoadAt.current.set(accessToken, Date.now());
+      } catch (err: any) {
+        // If 401 (not 429/rate-limited), the token might be expired – try refreshing once
+        if (err?.status === 401 || err?.message?.includes('expired')) {
+          try {
+            const { data: { session: refreshed } } = await supabase.auth.refreshSession();
+            if (refreshed?.access_token && refreshed.access_token !== accessToken) {
+              const profile = await api.auth.getProfile(refreshed.access_token);
+              setSession(refreshed);
+              setUser(profile);
+              lastProfileLoadAt.current.set(refreshed.access_token, Date.now());
+              return;
+            }
+          } catch {
+            // Refresh also failed — genuinely logged out
           }
-        } catch {
-          // Refresh also failed — genuinely logged out
         }
+        // Don't clear user on transient errors (429, 500, 503) — keep existing session
+        if (err?.status === 429 || err?.status === 500 || err?.status === 503) {
+          console.warn('Profile load transient error, keeping existing session:', err?.status);
+          return;
+        }
+        setUser(null);
       }
-      // Don't clear user on transient errors (429, 500, 503) — keep existing session
-      if (err?.status === 429 || err?.status === 500 || err?.status === 503) {
-        console.warn('Profile load transient error, keeping existing session:', err?.status);
-        return;
-      }
-      setUser(null);
+    })();
+
+    inFlightProfiles.current.set(accessToken, task);
+    try {
+      await task;
+    } finally {
+      inFlightProfiles.current.delete(accessToken);
     }
   };
 
@@ -160,15 +192,17 @@ export function useAuth() {
  * with a ?redirect= param so they come back after signing in.
  */
 export function useRequireAuth() {
-  const { user, loading } = useAuth();
+  const { user, session, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!loading && !user) {
+    // Redirect only when there is no active Supabase session.
+    // User profile may be temporarily unavailable (e.g. 429/503) during login.
+    if (!loading && !session) {
       router.replace(`/auth/login?redirect=${encodeURIComponent(pathname)}`);
     }
-  }, [user, loading, router, pathname]);
+  }, [session, loading, router, pathname]);
 
   return { user, loading };
 }

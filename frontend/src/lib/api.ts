@@ -1,6 +1,8 @@
 import { createSupabaseClient } from './supabase';
 
 const API_BASE = '/api';
+let universitiesListInFlight: Promise<any[]> | null = null;
+let universitiesListCache: { data: any[]; expiresAt: number } | null = null;
 
 async function doFetch(url: string, options: RequestInit, token?: string): Promise<Response> {
   const headers: Record<string, string> = {
@@ -73,7 +75,24 @@ export const api = {
 
   // Universities
   universities: {
-    list: () => request<any[]>('/universities'),
+    list: () => {
+      const now = Date.now();
+      if (universitiesListCache && universitiesListCache.expiresAt > now) {
+        return Promise.resolve(universitiesListCache.data);
+      }
+      if (universitiesListInFlight) {
+        return universitiesListInFlight;
+      }
+      universitiesListInFlight = request<any[]>('/universities')
+        .then((data) => {
+          universitiesListCache = { data, expiresAt: Date.now() + 3000 };
+          return data;
+        })
+        .finally(() => {
+          universitiesListInFlight = null;
+        });
+      return universitiesListInFlight;
+    },
     getBySlug: (slug: string) => request<any>(`/universities/${slug}`),
     listPredefined: () => request<any[]>('/universities/predefined'),
     groupStats: () => request<{ currentCount: number; maxCount: number; slotsRemaining: number; isFull: boolean }>('/universities/group-stats'),
