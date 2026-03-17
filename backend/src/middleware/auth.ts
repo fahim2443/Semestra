@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { supabaseAdmin } from '../config/supabase';
+import { supabaseAdmin, supabasePublic } from '../config/supabase';
 import prisma from '../config/database';
 
 type UserRole = 'STUDENT' | 'CLASS_REP' | 'UNI_ADMIN' | 'ADMIN';
@@ -123,6 +123,38 @@ const resolveSupabaseUser = async (token: string): Promise<{ user: SupabaseAuthU
     if (attempt < AUTH_REMOTE_RETRY_COUNT) {
       await delay(100 * attempt);
     }
+  }
+
+  // Fallback to public client token validation when admin validation fails.
+  // This mitigates transient admin-key issues while still verifying the token
+  // against Supabase Auth before trusting it.
+  if (lastError && isAuthError(lastError)) {
+    let publicError: any = null;
+
+    for (let attempt = 1; attempt <= AUTH_REMOTE_RETRY_COUNT; attempt++) {
+      const {
+        data: { user },
+        error,
+      } = await supabasePublic.auth.getUser(token);
+
+      if (!error && user) {
+        setCachedUser(token, user as SupabaseAuthUser);
+        return { user: user as SupabaseAuthUser };
+      }
+
+      publicError = error || new Error('Public token validation failed');
+
+      // Do not retry invalid/expired token responses.
+      if (isAuthError(publicError)) {
+        break;
+      }
+
+      if (attempt < AUTH_REMOTE_RETRY_COUNT) {
+        await delay(100 * attempt);
+      }
+    }
+
+    lastError = publicError || lastError;
   }
 
   // If Supabase is temporarily unavailable, use recent stale cache as fallback.
