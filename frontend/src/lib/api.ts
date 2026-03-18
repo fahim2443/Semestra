@@ -4,6 +4,48 @@ const API_BASE = '/api';
 let universitiesListInFlight: Promise<any[]> | null = null;
 let universitiesListCache: { data: any[]; expiresAt: number } | null = null;
 
+// ─── Auth Ready Gate ────────────────────────────────────────────────
+// Ensures all API calls wait until the initial Supabase session check completes.
+// This prevents race conditions where API calls fire before auth is confirmed.
+let authReadyPromise: Promise<void> | null = null;
+let authReadyResolve: (() => void) | null = null;
+let isAuthReady = false;
+
+function initAuthGate(): void {
+  if (typeof window === 'undefined') {
+    // SSR: no gate needed
+    isAuthReady = true;
+    return;
+  }
+  
+  if (authReadyPromise) return; // Already initialized
+  
+  authReadyPromise = new Promise<void>((resolve) => {
+    authReadyResolve = resolve;
+  });
+  
+  // Resolve the gate once getSession completes
+  const supabase = createSupabaseClient();
+  supabase.auth.getSession().then(() => {
+    isAuthReady = true;
+    authReadyResolve?.();
+  }).catch(() => {
+    // Even on error, unblock the gate so requests can proceed
+    isAuthReady = true;
+    authReadyResolve?.();
+  });
+}
+
+// Initialize on module load (client-side only)
+if (typeof window !== 'undefined') {
+  initAuthGate();
+}
+
+async function waitForAuthReady(): Promise<void> {
+  if (isAuthReady) return;
+  if (authReadyPromise) await authReadyPromise;
+}
+
 async function doFetch(url: string, options: RequestInit, token?: string): Promise<Response> {
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
@@ -22,6 +64,10 @@ async function doFetch(url: string, options: RequestInit, token?: string): Promi
 }
 
 async function request<T>(url: string, options: RequestInit = {}, accessToken?: string): Promise<T> {
+  // Wait for initial auth check to complete before making any API calls
+  // This prevents race conditions where requests fire before session is confirmed
+  await waitForAuthReady();
+
   let token = accessToken;
 
   // If no token provided, get it from Supabase session

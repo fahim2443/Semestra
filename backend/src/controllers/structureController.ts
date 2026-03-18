@@ -110,6 +110,11 @@ export const structureController = {
   async getSubjects(req: Request, res: Response): Promise<void> {
     const semesterId = getStringParam(req.params.semesterId);
 
+    if (!semesterId) {
+      res.status(400).json({ error: 'Semester ID is required', retryable: false });
+      return;
+    }
+
     const subjects = await prisma.subject.findMany({
       where: { semesterId },
       orderBy: { name: 'asc' },
