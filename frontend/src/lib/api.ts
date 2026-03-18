@@ -373,41 +373,7 @@ export const api = {
       request<any>(`/requests/${requestId}/close`, { method: 'PATCH' }),
   },
 
-  bookmarks: {
-    listCollections: () => request<any[]>('/bookmarks/collections'),
-    createCollection: (data: { name: string; description?: string }) =>
-      request<any>('/bookmarks/collections', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
-    updateCollection: (collectionId: string, data: { name?: string; description?: string | null }) =>
-      request<any>(`/bookmarks/collections/${collectionId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-      }),
-    deleteCollection: (collectionId: string) =>
-      request<{ message: string }>(`/bookmarks/collections/${collectionId}`, {
-        method: 'DELETE',
-      }),
-    getCollectionMaterials: (collectionId: string) =>
-      request<{ collection: any; bookmarks: any[]; materials: any[] }>(`/bookmarks/collections/${collectionId}/materials`),
-    getCollectionItems: (collectionId: string) =>
-      request<{ collection: any; materials: any[]; folderBookmarks: any[]; totalCount: number }>(`/bookmarks/collections/${collectionId}/items`),
-    toggle: (materialId: string, collectionId?: string) =>
-      request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle', {
-        method: 'POST',
-        body: JSON.stringify({ materialId, collectionId }),
-      }),
-    toggleFolder: (itemType: string, itemId: string, collectionId?: string) =>
-      request<{ bookmarked: boolean; bookmarkId?: string; message: string }>('/bookmarks/toggle-folder', {
-        method: 'POST',
-        body: JSON.stringify({ itemType, itemId, collectionId }),
-      }),
-    getMaterialStatus: (materialId: string) =>
-      request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/material/${materialId}/status`),
-    getFolderStatus: (itemType: string, itemId: string) =>
-      request<{ isBookmarked: boolean; bookmarks: any[]; collectionIds: string[] }>(`/bookmarks/folder/${itemType}/${itemId}/status`),
-  },
+  // Bookmarks feature removed — backend routes no longer exist
 
   reports: {
     create: (data: { materialId: string; reason: string; description?: string }) =>

@@ -9,7 +9,6 @@ import Breadcrumb from '@/components/layout/Breadcrumb';
 import { Calendar, Plus, X, Trash2, Download } from 'lucide-react';
 import { canContributeToUniversity, canDelete } from '@/lib/permissions';
 import { ShimmerButton } from '@/components/ui/shimmer-button';
-import FolderBookmarkButton from '@/components/material/FolderBookmarkButton';
 import AnimatedFolder, { FOLDER_GRADIENTS, childrenToProjects } from '@/components/ui/3d-folder';
 import Loading from '@/components/ui/circle-unique-load';
 
@@ -116,7 +115,6 @@ export default function MajorPage() {
         <h1 className="text-3xl font-bold text-gray-900 dark:text-surface-50">
           {major?.name} <span className="text-gray-400 dark:text-surface-500 font-normal text-xl">({major?.code})</span>
         </h1>
-        {major?.id && <FolderBookmarkButton itemType="MAJOR" itemId={major.id} />}
       </div>
 
       <div className="flex items-center justify-between">
@@ -194,9 +192,6 @@ export default function MajorPage() {
                 onFolderClick={() => router.push(`/university/${slug}/${majorId}/${sem.id}`)}
                 className="w-full"
               />
-              <div className="absolute top-3 left-3 z-40">
-                <FolderBookmarkButton itemType="SEMESTER" itemId={sem.id} compact />
-              </div>
               {userCanDelete && (
                 <button
                   onClick={(e) => { e.stopPropagation(); handleDeleteSemester(sem.id, sem.name); }}

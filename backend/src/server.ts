@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit';
 import path from 'path';
 import { config } from './config';
 import { errorHandler, notFound } from './middleware/errorHandler';
+import { requestTimeout } from './middleware/requestTimeout';
 import { ensureBucket, getS3Client } from './services/storageService';
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import prisma from './config/database';
@@ -112,6 +113,9 @@ const limiter = rateLimit({
   message: { error: 'Too many requests, please try again later.' },
 });
 app.use('/api/', limiter);
+
+// 10-second request timeout to prevent hanging DB calls from exhausting the pool
+app.use('/api/', requestTimeout(10_000));
 
 // Legacy static serving for any old locally-uploaded files
 app.use('/uploads', express.static(path.resolve(config.upload.dir)));

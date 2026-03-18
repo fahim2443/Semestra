@@ -11,7 +11,7 @@ import { GlowButton } from '@/components/ui/shiny-button-1';
 import {
   Download, ThumbsUp, Clock, Star,
   FileText, History, Activity, Trash2, RotateCcw,
-  ExternalLink, Eye, EyeOff, Maximize2, Image as ImageIcon, Bookmark,
+  ExternalLink, Eye, EyeOff, Maximize2, Image as ImageIcon,
   MessageSquare, Send, Reply, Pencil, X, Flag,
 } from 'lucide-react';
 import {
@@ -34,10 +34,6 @@ export default function MaterialDetailPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'info' | 'versions' | 'activity' | 'discussion'>('info');
   const [upvoting, setUpvoting] = useState(false);
-  const [savingBookmark, setSavingBookmark] = useState(false);
-  const [bookmarkCollections, setBookmarkCollections] = useState<any[]>([]);
-  const [selectedCollectionId, setSelectedCollectionId] = useState('');
-  const [isBookmarked, setIsBookmarked] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
 
   // Discussion / Comments state
@@ -98,36 +94,6 @@ export default function MaterialDetailPage() {
     if (activeTab === 'discussion') fetchComments();
   }, [activeTab, materialId]);
 
-  useEffect(() => {
-    if (!user) {
-      setBookmarkCollections([]);
-      setSelectedCollectionId('');
-      setIsBookmarked(false);
-      return;
-    }
-
-    (async () => {
-      try {
-        const [collectionsRes, statusRes] = await Promise.all([
-          api.bookmarks.listCollections().catch(() => []),
-          api.bookmarks.getMaterialStatus(materialId).catch(() => ({ isBookmarked: false, collectionIds: [] })),
-        ]);
-
-        setBookmarkCollections(collectionsRes || []);
-        setIsBookmarked(!!statusRes?.isBookmarked);
-
-        if (statusRes?.collectionIds?.length) {
-          setSelectedCollectionId(statusRes.collectionIds[0]);
-        } else if ((collectionsRes || []).length > 0) {
-          setSelectedCollectionId(collectionsRes[0].id);
-        } else {
-          setSelectedCollectionId('');
-        }
-      } catch (err) {
-        console.error(err);
-      }
-    })();
-  }, [user, materialId]);
 
   const handleUpvote = async () => {
     if (!user || upvoting) return;
@@ -149,35 +115,6 @@ export default function MaterialDetailPage() {
       setMaterial((m: any) => m ? { ...m, downloadCount: result.downloadCount } : m);
     } catch (err) {
       console.error(err);
-    }
-  };
-
-  const handleToggleBookmark = async () => {
-    if (!user || savingBookmark) return;
-
-    setSavingBookmark(true);
-    try {
-      await api.bookmarks.toggle(materialId, selectedCollectionId || undefined);
-
-      const [collectionsRes, statusRes] = await Promise.all([
-        api.bookmarks.listCollections().catch(() => []),
-        api.bookmarks.getMaterialStatus(materialId).catch(() => ({ isBookmarked: false, collectionIds: [] })),
-      ]);
-
-      setBookmarkCollections(collectionsRes || []);
-      setIsBookmarked(!!statusRes?.isBookmarked);
-
-      if (statusRes?.collectionIds?.length) {
-        setSelectedCollectionId(statusRes.collectionIds[0]);
-      } else if ((collectionsRes || []).length > 0) {
-        setSelectedCollectionId(collectionsRes[0].id);
-      } else {
-        setSelectedCollectionId('');
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSavingBookmark(false);
     }
   };
 
@@ -366,28 +303,6 @@ export default function MaterialDetailPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
-          {user && (
-            <>
-              <select
-                value={selectedCollectionId}
-                onChange={(e) => setSelectedCollectionId(e.target.value)}
-                className="input-field h-10 py-1.5 min-w-[150px]"
-              >
-                <option value="">Saved (default)</option>
-                {bookmarkCollections.map((collection) => (
-                  <option key={collection.id} value={collection.id}>{collection.name}</option>
-                ))}
-              </select>
-              <button
-                onClick={handleToggleBookmark}
-                disabled={savingBookmark}
-                className={`btn-secondary gap-1.5 ${isBookmarked ? 'bg-brand-50 dark:bg-brand-950/60 border-brand-300 dark:border-brand-700 text-brand-700 dark:text-brand-300' : ''}`}
-              >
-                <Bookmark className={`h-4 w-4 ${isBookmarked ? 'fill-brand-500' : ''}`} />
-                {isBookmarked ? 'Saved' : 'Save'}
-              </button>
-            </>
-          )}
           <button
             onClick={handleUpvote}
             disabled={!user || upvoting}

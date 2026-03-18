@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { activityService } from '../services/activityService';
+import { isTransientDbError, withDbRetry } from '../utils/dbRetry';
 
 const ROLES_THAT_CAN_DELETE = ['CLASS_REP', 'UNI_ADMIN', 'ADMIN'];
 
@@ -147,6 +148,10 @@ export const structureController = {
   async getSubjectById(req: Request, res: Response): Promise<void> {
     const subjectId = getStringParam(req.params.subjectId);
 
+    if (!subjectId) {
+      throw new AppError('Subject ID is required', 400);
+    }
+
     const subject = await prisma.subject.findUnique({
       where: { id: subjectId },
       include: {
@@ -222,26 +227,32 @@ export const structureController = {
 
     let hierarchy;
     try {
-      hierarchy = await prisma.major.findMany({
-        where: { universityId },
-        orderBy: { name: 'asc' },
-        include: {
-          semesters: {
-            orderBy: { number: 'asc' },
-            include: {
-              subjects: {
-                orderBy: { name: 'asc' },
-                include: {
-                  _count: { select: { materials: { where: { isDeleted: false } } } },
+      hierarchy = await withDbRetry(() =>
+        prisma.major.findMany({
+          where: { universityId },
+          orderBy: { name: 'asc' },
+          include: {
+            semesters: {
+              orderBy: { number: 'asc' },
+              include: {
+                subjects: {
+                  orderBy: { name: 'asc' },
+                  include: {
+                    _count: { select: { materials: { where: { isDeleted: false } } } },
+                  },
                 },
               },
             },
           },
-        },
-      });
+        })
+      );
     } catch (dbError: any) {
-      console.error('Database error fetching hierarchy for university:', universityId, dbError?.message);
-      throw new AppError('Unable to fetch university structure. Please try again.', 503);
+      if (isTransientDbError(dbError)) {
+        console.error('Transient DB error fetching hierarchy:', universityId, dbError?.message);
+        throw new AppError('Database temporarily unavailable. Please try again.', 503);
+      }
+      console.error('DB error fetching hierarchy:', universityId, dbError?.message);
+      throw new AppError('Failed to fetch university structure.', 500);
     }
 
     res.json(hierarchy);

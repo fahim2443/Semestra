@@ -38,15 +38,21 @@ export const notificationController = {
   },
 
   // GET /api/notifications/unread-count
-  async unreadCount(req: Request, res: Response, next: NextFunction) {
+  async unreadCount(req: Request, res: Response, _next: NextFunction) {
     try {
       const userId = (req as any).user?.userId as string;
+      if (!userId) {
+        res.json({ count: 0 });
+        return;
+      }
       const count = await prisma.notification.count({
         where: { userId, isRead: false },
       });
       res.json({ count });
-    } catch (err) {
-      next(err);
+    } catch (err: any) {
+      // Never crash on unread-count — return 0 gracefully
+      console.error('Notification unread-count error:', err?.message || err);
+      res.json({ count: 0 });
     }
   },
 

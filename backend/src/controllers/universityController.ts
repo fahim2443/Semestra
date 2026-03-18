@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { activityService } from '../services/activityService';
+import { isTransientDbError, withDbRetry } from '../utils/dbRetry';
 
 const REQUIRED_DELETE_VOTES = 5;
 const MAX_UNIVERSITIES = 6; // Maximum university groups allowed on the platform
@@ -116,28 +117,36 @@ export const universityController = {
 
     let university;
     try {
-      university = await prisma.university.findUnique({
-        where: { slug },
-        include: {
-          majors: {
-            orderBy: { name: 'asc' },
-            include: {
-              _count: { select: { semesters: true } },
-              semesters: {
-                take: 5,
-                orderBy: { number: 'asc' },
-                select: { id: true, name: true, number: true },
+      university = await withDbRetry(() =>
+        prisma.university.findUnique({
+          where: { slug },
+          include: {
+            majors: {
+              orderBy: { name: 'asc' },
+              include: {
+                _count: { select: { semesters: true } },
+                semesters: {
+                  take: 5,
+                  orderBy: { number: 'asc' },
+                  select: { id: true, name: true, number: true },
+                },
               },
             },
+            _count: {
+              select: { users: true },
+            },
           },
-          _count: {
-            select: { users: true },
-          },
-        },
-      });
+        })
+      );
     } catch (dbError: any) {
-      console.error('Database error fetching university by slug:', slug, dbError?.message);
-      throw new AppError('Unable to fetch university data. Please try again.', 503);
+      // Only 503 for genuine infra/transient failures, not validation errors
+      if (isTransientDbError(dbError)) {
+        console.error('Transient DB error fetching university:', slug, dbError?.message);
+        throw new AppError('Database temporarily unavailable. Please try again.', 503);
+      }
+      // Non-transient Prisma errors (bad input, schema mismatch) → 500
+      console.error('DB error fetching university:', slug, dbError?.message);
+      throw new AppError('Failed to fetch university data.', 500);
     }
 
     if (!university) {

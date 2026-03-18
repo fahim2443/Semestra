@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { FileTree, type FileNode } from '@/components/ui/file-tree';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RefreshCw, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -50,13 +50,41 @@ function buildTree(
   }));
 }
 
+// ─── In-memory cache for hierarchy data ──────────────────────────────
+// Prevents duplicate fetches when navigating within the same university.
+const HIERARCHY_CACHE_TTL = 60_000; // 60 seconds
+const hierarchyCache = new Map<string, { data: any[]; uniId: string; expiresAt: number }>();
+
+function getCachedHierarchy(slug: string) {
+  const entry = hierarchyCache.get(slug);
+  if (entry && entry.expiresAt > Date.now()) return entry;
+  if (entry) hierarchyCache.delete(slug);
+  return null;
+}
+
+function setCachedHierarchy(slug: string, data: any[], uniId: string) {
+  hierarchyCache.set(slug, { data, uniId, expiresAt: Date.now() + HIERARCHY_CACHE_TTL });
+}
+
+// ─── Fetch with timeout ──────────────────────────────────────────────
+const FETCH_TIMEOUT_MS = 8_000;
+
+function withTimeout<T>(promise: Promise<T>, ms = FETCH_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Request timed out')), ms);
+    promise.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
 export default function AcademicFileTree() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, session, loading: authLoading } = useAuth();
   const [hierarchy, setHierarchy] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const fetchIdRef = useRef(0);
 
   // Extract university slug from path: /university/[slug]/...
   const universitySlug = useMemo(() => {
@@ -64,29 +92,53 @@ export default function AcademicFileTree() {
     return match ? match[1] : null;
   }, [pathname]);
 
+  const fetchHierarchy = useCallback(async (slug: string) => {
+    const fetchId = ++fetchIdRef.current;
+    setLoading(true);
+    setError(null);
+
+    // Check cache first
+    const cached = getCachedHierarchy(slug);
+    if (cached) {
+      setHierarchy(cached.data);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const uni = await withTimeout(api.universities.getBySlug(slug));
+      if (fetchId !== fetchIdRef.current) return; // Stale request
+
+      if (!uni?.id) {
+        setHierarchy([]);
+        setLoading(false);
+        return;
+      }
+
+      const data = await withTimeout(api.structure.getHierarchy(uni.id));
+      if (fetchId !== fetchIdRef.current) return; // Stale request
+
+      const result = data || [];
+      setCachedHierarchy(slug, result, uni.id);
+      setHierarchy(result);
+    } catch (err: any) {
+      if (fetchId !== fetchIdRef.current) return; // Stale request
+      const msg = err?.message?.includes('timed out')
+        ? 'Loading took too long. Please retry.'
+        : 'Failed to load file tree.';
+      console.error('AcademicFileTree fetch error:', err?.message || err);
+      setError(msg);
+      setHierarchy(null);
+    } finally {
+      if (fetchId === fetchIdRef.current) setLoading(false);
+    }
+  }, []);
+
   // Fetch hierarchy when on a university page
   useEffect(() => {
     if (!universitySlug || authLoading || !session?.access_token) return;
-
-    let cancelled = false;
-    setLoading(true);
-
-    api.universities.getBySlug(universitySlug)
-      .then((uni) => (uni?.id ? api.structure.getHierarchy(uni.id) : []))
-      .then((data) => {
-        if (!cancelled) setHierarchy(data || []);
-      })
-      .catch(() => {
-        if (!cancelled) setHierarchy([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [universitySlug, authLoading, session?.access_token, user?.id]);
+    fetchHierarchy(universitySlug);
+  }, [universitySlug, authLoading, session?.access_token, fetchHierarchy]);
 
   // Don't render if not on university pages
   if (!universitySlug) return null;
@@ -96,6 +148,14 @@ export default function AcademicFileTree() {
   const handleNodeClick = (node: FileNode) => {
     if (node.href) {
       router.push(node.href);
+    }
+  };
+
+  const handleRetry = () => {
+    if (universitySlug) {
+      // Clear stale cache for this slug before retrying
+      hierarchyCache.delete(universitySlug);
+      fetchHierarchy(universitySlug);
     }
   };
 
@@ -113,6 +173,18 @@ export default function AcademicFileTree() {
           {loading ? (
             <div className="flex items-center justify-center py-8">
               <div className="w-5 h-5 border-2 border-brand-500/30 border-t-brand-500 rounded-full animate-spin" />
+            </div>
+          ) : error ? (
+            <div className="flex flex-col items-center justify-center py-8 px-3 gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              <p className="text-xs text-surface-500 dark:text-surface-400 text-center">{error}</p>
+              <button
+                onClick={handleRetry}
+                className="flex items-center gap-1.5 text-xs text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 transition-colors mt-1"
+              >
+                <RefreshCw className="h-3 w-3" />
+                Retry
+              </button>
             </div>
           ) : treeData.length === 0 ? (
             <p className="text-xs text-surface-400 dark:text-surface-500 text-center py-8 px-2">
