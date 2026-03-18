@@ -4,9 +4,65 @@ const API_BASE = '/api';
 let universitiesListInFlight: Promise<any[]> | null = null;
 let universitiesListCache: { data: any[]; expiresAt: number } | null = null;
 
+// ─── Cached Auth Token ──────────────────────────────────────────────
+// Stores the current access token so API calls don't need to call getSession() every time.
+// Updated by onAuthStateChange listener initialized once on app load.
+let cachedAccessToken: string | null = null;
+let authListenerInitialized = false;
+
+/**
+ * Initialize the Supabase onAuthStateChange listener once on app load.
+ * This keeps cachedAccessToken in sync whenever Supabase rotates the token.
+ * Should be called once from a top-level component (e.g., AuthProvider or layout).
+ */
+export function initAuthTokenListener(): () => void {
+  if (typeof window === 'undefined') return () => {};
+  if (authListenerInitialized) return () => {};
+  
+  authListenerInitialized = true;
+  const supabase = createSupabaseClient();
+  
+  // Get initial token
+  supabase.auth.getSession().then(({ data: { session } }) => {
+    cachedAccessToken = session?.access_token || null;
+    // Resolve auth gate
+    isAuthReady = true;
+    authReadyResolve?.();
+  }).catch(() => {
+    cachedAccessToken = null;
+    isAuthReady = true;
+    authReadyResolve?.();
+  });
+  
+  // Listen for all auth state changes (login, logout, token refresh)
+  const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    cachedAccessToken = session?.access_token || null;
+  });
+  
+  return () => {
+    subscription.unsubscribe();
+    authListenerInitialized = false;
+  };
+}
+
+/**
+ * Get the current cached access token.
+ * Returns null if no user is logged in.
+ */
+export function getCachedAccessToken(): string | null {
+  return cachedAccessToken;
+}
+
+/**
+ * Manually update the cached token (e.g., after a refresh).
+ */
+export function setCachedAccessToken(token: string | null): void {
+  cachedAccessToken = token;
+}
+
 // ─── Auth Ready Gate ────────────────────────────────────────────────
 // Ensures all API calls wait until the initial Supabase session check completes.
-// This prevents race conditions where API calls fire before auth is confirmed.
+// This prevents race conditions where API calls fire before session is confirmed.
 let authReadyPromise: Promise<void> | null = null;
 let authReadyResolve: (() => void) | null = null;
 let isAuthReady = false;
@@ -24,16 +80,8 @@ function initAuthGate(): void {
     authReadyResolve = resolve;
   });
   
-  // Resolve the gate once getSession completes
-  const supabase = createSupabaseClient();
-  supabase.auth.getSession().then(() => {
-    isAuthReady = true;
-    authReadyResolve?.();
-  }).catch(() => {
-    // Even on error, unblock the gate so requests can proceed
-    isAuthReady = true;
-    authReadyResolve?.();
-  });
+  // Initialize the auth token listener which also resolves the gate
+  initAuthTokenListener();
 }
 
 // Initialize on module load (client-side only)
@@ -70,11 +118,9 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
 
   let token = accessToken;
 
-  // If no token provided, get it from Supabase session
+  // If no token provided, use the cached token (updated by onAuthStateChange listener)
   if (!token && typeof window !== 'undefined') {
-    const supabase = createSupabaseClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    token = session?.access_token || undefined;
+    token = cachedAccessToken || undefined;
   }
 
   let res = await doFetch(url, options, token);
@@ -85,6 +131,8 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
       const supabase = createSupabaseClient();
       const { data: { session: refreshed } } = await supabase.auth.refreshSession();
       if (refreshed?.access_token && refreshed.access_token !== token) {
+        // Update the cached token for future requests
+        cachedAccessToken = refreshed.access_token;
         token = refreshed.access_token;
         res = await doFetch(url, options, token);
       }

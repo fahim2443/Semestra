@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { createSupabaseClient } from './supabase';
-import { api } from '@/lib/api';
+import { api, setCachedAccessToken } from '@/lib/api';
 import { User } from '@/types';
 import type { Session } from '@supabase/supabase-js';
 
@@ -104,6 +104,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Listen for auth changes (login, logout, token refresh)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
+      // Keep the API client's cached token in sync
+      setCachedAccessToken(s?.access_token || null);
       if (s?.access_token) {
         loadProfile(s.access_token);
       } else {
