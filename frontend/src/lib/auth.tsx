@@ -2,16 +2,32 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { createSupabaseClient } from './supabase';
-import { api, setCachedAccessToken } from '@/lib/api';
+import {
+  auth,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  googleProvider,
+  signInWithPopup,
+  sendPasswordResetEmail,
+  firebaseUpdatePassword,
+  updateProfile,
+  FirebaseUser,
+} from './firebase';
+import { api, setCachedAccessToken, markAuthReady } from '@/lib/api';
 import { User } from '@/types';
-import type { Session } from '@supabase/supabase-js';
 
-const supabase = createSupabaseClient();
+// Firebase session type (mirrors what we need from the old Supabase Session)
+interface FirebaseSession {
+  access_token: string;
+  user: FirebaseUser;
+}
 
 interface AuthContextType {
   user: User | null;
-  session: Session | null;
+  session: FirebaseSession | null;
+  firebaseUser: FirebaseUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
@@ -26,12 +42,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<FirebaseSession | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [loading, setLoading] = useState(true);
   const inFlightProfiles = useRef<Map<string, Promise<void>>>(new Map());
   const lastProfileLoadAt = useRef<Map<string, number>>(new Map());
 
-  // Load profile from backend using Supabase access token
+  // Load profile from backend using Firebase ID token
   const loadProfile = async (accessToken: string) => {
     const now = Date.now();
     const lastRun = lastProfileLoadAt.current.get(accessToken) || 0;
@@ -58,16 +75,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(profile);
         lastProfileLoadAt.current.set(accessToken, Date.now());
       } catch (err: any) {
-        // If 401 (not 429/rate-limited), the token might be expired – try refreshing once
+        // If 401, try refreshing the token once
         if (err?.status === 401 || err?.message?.includes('expired')) {
           try {
-            const { data: { session: refreshed } } = await supabase.auth.refreshSession();
-            if (refreshed?.access_token && refreshed.access_token !== accessToken) {
-              const profile = await api.auth.getProfile(refreshed.access_token);
-              setSession(refreshed);
-              setUser(profile);
-              lastProfileLoadAt.current.set(refreshed.access_token, Date.now());
-              return;
+            const currentUser = auth.currentUser;
+            if (currentUser) {
+              const newToken = await currentUser.getIdToken(true); // Force refresh
+              if (newToken && newToken !== accessToken) {
+                const profile = await api.auth.getProfile(newToken);
+                setSession({ access_token: newToken, user: currentUser });
+                setCachedAccessToken(newToken);
+                setUser(profile);
+                lastProfileLoadAt.current.set(newToken, Date.now());
+                return;
+              }
             }
           } catch {
             // Refresh also failed — genuinely logged out
@@ -91,35 +112,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      setSession(s);
-      if (s?.access_token) {
-        loadProfile(s.access_token).finally(() => setLoading(false));
+    // Listen for Firebase auth state changes
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      setFirebaseUser(fbUser);
+      
+      if (fbUser) {
+        try {
+          const token = await fbUser.getIdToken();
+          const newSession: FirebaseSession = { access_token: token, user: fbUser };
+          setSession(newSession);
+          setCachedAccessToken(token);
+          await loadProfile(token);
+        } catch (err) {
+          console.error('Error getting Firebase token:', err);
+          setSession(null);
+          setCachedAccessToken(null);
+          setUser(null);
+        }
       } else {
-        setLoading(false);
-      }
-    });
-
-    // Listen for auth changes (login, logout, token refresh)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
-      // Keep the API client's cached token in sync
-      setCachedAccessToken(s?.access_token || null);
-      if (s?.access_token) {
-        loadProfile(s.access_token);
-      } else {
+        setSession(null);
+        setCachedAccessToken(null);
         setUser(null);
       }
+      
+      setLoading(false);
+      markAuthReady(); // Signal that Firebase auth check is complete
     });
 
-    return () => subscription.unsubscribe();
+    // Set up token refresh listener
+    // Firebase automatically refreshes tokens, but we need to update our cached token
+    const tokenRefreshInterval = setInterval(async () => {
+      const currentUser = auth.currentUser;
+      if (currentUser) {
+        try {
+          const token = await currentUser.getIdToken();
+          setCachedAccessToken(token);
+          setSession({ access_token: token, user: currentUser });
+        } catch (err) {
+          console.error('Token refresh error:', err);
+        }
+      }
+    }, 10 * 60 * 1000); // Refresh every 10 minutes
+
+    return () => {
+      unsubscribe();
+      clearInterval(tokenRefreshInterval);
+    };
   }, []);
 
   const login = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      if (error.message === 'Invalid login credentials') {
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (error: any) {
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         throw new Error('Incorrect email or password. Please try again.');
       }
       throw new Error(error.message);
@@ -127,45 +172,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const loginWithGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-    if (error) throw new Error(error.message);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (error: any) {
+      if (error.code === 'auth/popup-closed-by-user') {
+        throw new Error('Sign-in popup was closed. Please try again.');
+      }
+      throw new Error(error.message);
+    }
   };
 
   const register = async (email: string, password: string, displayName: string) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name: displayName },
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-    if (error) throw new Error(error.message);
-    // Return whether a session was created (email confirmation disabled)
-    return { session: data.session };
+    try {
+      const { user: newUser } = await createUserWithEmailAndPassword(auth, email, password);
+      
+      // Update the user's display name
+      await updateProfile(newUser, { displayName });
+      
+      // Get the token for the new session
+      const token = await newUser.getIdToken();
+      
+      return { session: { access_token: token, user: newUser } };
+    } catch (error: any) {
+      if (error.code === 'auth/email-already-in-use') {
+        throw new Error('An account with this email already exists.');
+      }
+      if (error.code === 'auth/weak-password') {
+        throw new Error('Password should be at least 6 characters.');
+      }
+      throw new Error(error.message);
+    }
   };
 
   const resetPassword = async (email: string) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/reset-password`,
-    });
-    if (error) throw new Error(error.message);
+    try {
+      await sendPasswordResetEmail(auth, email);
+    } catch (error: any) {
+      throw new Error(error.message);
+    }
   };
 
   const updatePassword = async (newPassword: string) => {
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) throw new Error(error.message);
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error('No user is currently signed in.');
+    }
+    try {
+      await firebaseUpdatePassword(currentUser, newPassword);
+    } catch (error: any) {
+      throw new Error(error.message);
+    }
   };
 
   const logout = async () => {
-    await supabase.auth.signOut();
+    await signOut(auth);
     setUser(null);
     setSession(null);
+    setFirebaseUser(null);
+    setCachedAccessToken(null);
     window.location.href = '/';
   };
 
@@ -176,7 +240,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, login, loginWithGoogle, register, logout, resetPassword, updatePassword, refreshProfile }}>
+    <AuthContext.Provider value={{ user, session, firebaseUser, loading, login, loginWithGoogle, register, logout, resetPassword, updatePassword, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );
@@ -199,7 +263,7 @@ export function useRequireAuth() {
   const pathname = usePathname();
 
   useEffect(() => {
-    // Redirect only when there is no active Supabase session.
+    // Redirect only when there is no active Firebase session.
     // User profile may be temporarily unavailable (e.g. 429/503) during login.
     if (!loading && !session) {
       router.replace(`/auth/login?redirect=${encodeURIComponent(pathname)}`);

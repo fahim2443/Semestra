@@ -1,17 +1,22 @@
 import { Request, Response, NextFunction } from 'express';
-import { supabaseAdmin, supabasePublic } from '../config/supabase';
+import { firebaseAuth } from '../config/firebase';
 import prisma from '../config/database';
 
 type UserRole = 'STUDENT' | 'CLASS_REP' | 'UNI_ADMIN' | 'ADMIN';
 const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'fahim2443@gmail.com').toLowerCase();
 const AUTH_TOKEN_CACHE_TTL_MS = parseInt(process.env.AUTH_TOKEN_CACHE_TTL_MS || '120000', 10);
 const AUTH_TOKEN_STALE_GRACE_MS = parseInt(process.env.AUTH_TOKEN_STALE_GRACE_MS || '600000', 10);
-const AUTH_REMOTE_RETRY_COUNT = Math.max(1, parseInt(process.env.AUTH_REMOTE_RETRY_COUNT || '2', 10));
 
-type SupabaseAuthUser = { id: string; email?: string; user_metadata?: any };
+// Firebase decoded token type
+interface FirebaseAuthUser {
+  uid: string;
+  email?: string;
+  name?: string;
+  picture?: string;
+}
 
 interface CachedTokenUser {
-  user: SupabaseAuthUser;
+  user: FirebaseAuthUser;
   expiresAt: number;
 }
 
@@ -63,8 +68,6 @@ declare global {
   }
 }
 
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 const parseJwtExpMs = (token: string): number | null => {
   try {
     const payloadRaw = token.split('.')[1];
@@ -80,26 +83,26 @@ const parseJwtExpMs = (token: string): number | null => {
 
 const isAuthError = (error: any): boolean => {
   const msg = String(error?.message || '').toLowerCase();
-  const code = String(error?.code || '').toUpperCase();
+  const code = String(error?.code || '').toLowerCase();
   return (
     msg.includes('expired') ||
     msg.includes('invalid') ||
     msg.includes('jwt') ||
     msg.includes('token') ||
-    msg.includes('session') ||
-    error?.status === 401 ||
-    code === 'PGRST301'
+    msg.includes('id-token') ||
+    code.includes('auth/') ||
+    error?.status === 401
   );
 };
 
-const getFreshCachedUser = (token: string): SupabaseAuthUser | null => {
+const getFreshCachedUser = (token: string): FirebaseAuthUser | null => {
   const entry = tokenUserCache.get(token);
   if (!entry) return null;
   if (entry.expiresAt > Date.now()) return entry.user;
   return null;
 };
 
-const getStaleCachedUser = (token: string): SupabaseAuthUser | null => {
+const getStaleCachedUser = (token: string): FirebaseAuthUser | null => {
   const entry = tokenUserCache.get(token);
   if (!entry) return null;
   const ageMs = Date.now() - entry.expiresAt;
@@ -109,7 +112,7 @@ const getStaleCachedUser = (token: string): SupabaseAuthUser | null => {
   return null;
 };
 
-const setCachedUser = (token: string, user: SupabaseAuthUser): void => {
+const setCachedUser = (token: string, user: FirebaseAuthUser): void => {
   const now = Date.now();
   const expMs = parseJwtExpMs(token);
   const ttlFromExp = expMs ? Math.max(5_000, expMs - now - 5_000) : AUTH_TOKEN_CACHE_TTL_MS;
@@ -117,88 +120,49 @@ const setCachedUser = (token: string, user: SupabaseAuthUser): void => {
   tokenUserCache.set(token, { user, expiresAt: now + ttl });
 };
 
-const resolveSupabaseUser = async (token: string): Promise<{ user: SupabaseAuthUser | null; error?: any }> => {
+/**
+ * Verify Firebase ID token and return the decoded user info.
+ * Uses caching to avoid repeated verification calls.
+ */
+const resolveFirebaseUser = async (token: string): Promise<{ user: FirebaseAuthUser | null; error?: any }> => {
   const cached = getFreshCachedUser(token);
   if (cached) {
     return { user: cached };
   }
 
-  let lastError: any = null;
-
-  for (let attempt = 1; attempt <= AUTH_REMOTE_RETRY_COUNT; attempt++) {
-    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
-
-    if (!error && user) {
-      setCachedUser(token, user as SupabaseAuthUser);
-      return { user: user as SupabaseAuthUser };
-    }
-
-    lastError = error || new Error('Token validation failed');
-
-    // Do not retry invalid/expired token responses.
-    if (isAuthError(lastError)) {
-      break;
-    }
-
-    if (attempt < AUTH_REMOTE_RETRY_COUNT) {
-      await delay(100 * attempt);
-    }
-  }
-
-  // Fallback to public client token validation when admin validation fails.
-  // This mitigates transient admin-key issues while still verifying the token
-  // against Supabase Auth before trusting it.
-  if (lastError && isAuthError(lastError)) {
-    let publicError: any = null;
-
-    for (let attempt = 1; attempt <= AUTH_REMOTE_RETRY_COUNT; attempt++) {
-      const {
-        data: { user },
-        error,
-      } = await supabasePublic.auth.getUser(token);
-
-      if (!error && user) {
-        setCachedUser(token, user as SupabaseAuthUser);
-        return { user: user as SupabaseAuthUser };
-      }
-
-      publicError = error || new Error('Public token validation failed');
-
-      // Do not retry invalid/expired token responses.
-      if (isAuthError(publicError)) {
-        break;
-      }
-
-      if (attempt < AUTH_REMOTE_RETRY_COUNT) {
-        await delay(100 * attempt);
+  try {
+    const decodedToken = await firebaseAuth.verifyIdToken(token);
+    const user: FirebaseAuthUser = {
+      uid: decodedToken.uid,
+      email: decodedToken.email,
+      name: decodedToken.name,
+      picture: decodedToken.picture,
+    };
+    setCachedUser(token, user);
+    return { user };
+  } catch (error: any) {
+    // If Firebase is temporarily unavailable, use recent stale cache as fallback.
+    if (!isAuthError(error)) {
+      const stale = getStaleCachedUser(token);
+      if (stale) {
+        return { user: stale };
       }
     }
-
-    lastError = publicError || lastError;
+    return { user: null, error };
   }
-
-  // If Supabase is temporarily unavailable, use recent stale cache as fallback.
-  if (lastError && !isAuthError(lastError)) {
-    const stale = getStaleCachedUser(token);
-    if (stale) {
-      return { user: stale };
-    }
-  }
-
-  return { user: null, error: lastError };
 };
 
 /**
- * Find or create a Prisma User record linked to the Supabase auth user.
- * On first login (Google OAuth or email), we look up by supabaseId or email,
+ * Find or create a Prisma User record linked to the Firebase auth user.
+ * On first login (Google OAuth or email), we look up by firebaseUid or email,
  * and auto-associate with a university if the email domain matches.
  */
-async function findOrCreateUser(supabaseUser: { id: string; email?: string; user_metadata?: any }) {
-  const email = supabaseUser.email?.toLowerCase();
+async function findOrCreateUser(firebaseUser: FirebaseAuthUser) {
+  const email = firebaseUser.email?.toLowerCase();
   if (!email) return null;
 
-  // Try to find by supabaseId first
-  let user = await prisma.user.findUnique({ where: { supabaseId: supabaseUser.id } });
+  // Try to find by firebaseUid first (stored in supabaseId field for backward compatibility)
+  let user = await prisma.user.findUnique({ where: { supabaseId: firebaseUser.uid } });
   if (user) {
     const isSuperAdmin = isSuperAdminEmail(user.email);
 
@@ -247,7 +211,7 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
     return user;
   }
 
-  // Try to find by email (pre-existing user before Supabase migration)
+  // Try to find by email (pre-existing user before Firebase migration)
   user = await prisma.user.findUnique({ where: { email } });
   if (user) {
     const isSuperAdmin = isSuperAdminEmail(user.email);
@@ -259,7 +223,7 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
         ? 'STUDENT'
         : (user.role as UserRole);
 
-    // Link existing user to Supabase and reconcile university by verified email domain.
+    // Link existing user to Firebase and reconcile university by verified email domain.
     // ADMIN (super admin) should NOT be associated with any university.
     const domain = getEmailDomain(email);
     const university = (effectiveRole !== 'ADMIN' && domain)
@@ -271,7 +235,7 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
     return prisma.user.update({
       where: { id: user.id },
       data: {
-        supabaseId: supabaseUser.id,
+        supabaseId: firebaseUser.uid, // Store Firebase UID in supabaseId field
         isVerified: true,
         ...(shouldPromoteToAdmin ? { role: 'ADMIN' } : {}),
         ...(shouldDowngradeAdmin ? { role: 'STUDENT' } : {}),
@@ -291,21 +255,20 @@ async function findOrCreateUser(supabaseUser: { id: string; email?: string; user
     : null;
 
   const displayName =
-    supabaseUser.user_metadata?.full_name ||
-    supabaseUser.user_metadata?.name ||
+    firebaseUser.name ||
     email.split('@')[0];
 
   const isSuperAdmin = isSuperAdminEmail(email);
 
   return prisma.user.create({
     data: {
-      supabaseId: supabaseUser.id,
+      supabaseId: firebaseUser.uid, // Store Firebase UID in supabaseId field
       email,
       displayName,
       universityId: isSuperAdmin ? null : (university?.id || null),
       ...(isSuperAdmin ? { role: 'ADMIN' as const } : {}),
-      isVerified: true, // Supabase already verified the email
-      avatarUrl: supabaseUser.user_metadata?.avatar_url || null,
+      isVerified: true, // Firebase already verified the email
+      avatarUrl: firebaseUser.picture || null,
     },
   });
 }
@@ -320,8 +283,8 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 
     const token = authHeader.split(' ')[1];
 
-    const { user: supabaseUser, error } = await resolveSupabaseUser(token);
-    if (!supabaseUser) {
+    const { user: firebaseUser, error } = await resolveFirebaseUser(token);
+    if (!firebaseUser) {
       if (error && !isAuthError(error)) {
         console.error('Auth middleware token validation unavailable:', error?.message || error);
         res.status(503).json({ error: 'Service temporarily unavailable', retryable: true });
@@ -332,7 +295,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     }
 
     // Find or create the Prisma user record
-    const user = await findOrCreateUser(supabaseUser);
+    const user = await findOrCreateUser(firebaseUser);
     if (!user) {
       res.status(401).json({ error: 'Could not resolve user account', retryable: false });
       return;
@@ -369,9 +332,9 @@ export const optionalAuth = async (req: Request, res: Response, next: NextFuncti
     }
 
     const token = authHeader.split(' ')[1];
-    const { user: supabaseUser, error } = await resolveSupabaseUser(token);
+    const { user: firebaseUser, error } = await resolveFirebaseUser(token);
 
-    if (!supabaseUser) {
+    if (!firebaseUser) {
       if (error && !isAuthError(error)) {
         req.authValidationUnavailable = true;
       }
@@ -379,7 +342,7 @@ export const optionalAuth = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const user = await findOrCreateUser(supabaseUser);
+    const user = await findOrCreateUser(firebaseUser);
     if (user) {
       req.user = {
         userId: user.id,

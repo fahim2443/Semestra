@@ -28,7 +28,7 @@ function CreateGroupForm() {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const [email] = useState(effectiveEmail);
-  const [displayName, setDisplayName] = useState(prefillName || session?.user?.user_metadata?.full_name || '');
+  const [displayName, setDisplayName] = useState(prefillName || session?.user?.displayName || '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [viewAccess, setViewAccess] = useState<'PUBLIC' | 'UNIVERSITY_ONLY'>('UNIVERSITY_ONLY');

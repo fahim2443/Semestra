@@ -1,37 +1,30 @@
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
+/**
+ * Auth callback route.
+ * Firebase handles OAuth via client-side popup/redirect, so this route
+ * is mainly for handling redirects after password reset or email verification.
+ * The actual auth state is managed by Firebase on the client side.
+ */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
-  const code = searchParams.get('code');
-  const next = searchParams.get('next') ?? '/';
-
-  if (code) {
-    const cookieStore = cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll();
-          },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            );
-          },
-        },
-      }
-    );
-
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      return NextResponse.redirect(`${origin}${next}`);
+  const next = searchParams.get('next') ?? searchParams.get('redirect') ?? '/';
+  const mode = searchParams.get('mode'); // Firebase action mode (resetPassword, verifyEmail, etc.)
+  
+  // If this is a Firebase action link (password reset, email verification)
+  if (mode) {
+    // Redirect to appropriate page with the action parameters
+    const oobCode = searchParams.get('oobCode') || '';
+    if (mode === 'resetPassword') {
+      return NextResponse.redirect(`${origin}/auth/reset-password?oobCode=${oobCode}`);
+    }
+    if (mode === 'verifyEmail') {
+      // Email verification is handled automatically by Firebase
+      return NextResponse.redirect(`${origin}/?verified=true`);
     }
   }
-
-  return NextResponse.redirect(`${origin}/auth/login?error=auth_callback_failed`);
+  
+  // Default: redirect to the next page or home
+  return NextResponse.redirect(`${origin}${next}`);
 }

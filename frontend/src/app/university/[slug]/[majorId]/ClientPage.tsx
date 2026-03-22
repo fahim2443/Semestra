@@ -82,11 +82,10 @@ export default function MajorPage() {
   const handleDownloadMajor = async () => {
     setDownloading(true);
     try {
-      // Get current session token
-      const { createSupabaseClient } = await import('@/lib/supabase');
-      const supabase = createSupabaseClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
+      // Get current session token from Firebase
+      const { auth } = await import('@/lib/firebase');
+      const currentUser = auth.currentUser;
+      const token = currentUser ? await currentUser.getIdToken() : null;
       
       if (!token) {
         alert('Authentication required. Please log in.');

@@ -80,10 +80,9 @@ export default function SemesterPage() {
   const handleDownloadSemester = async () => {
     setDownloading(true);
     try {
-      const { createSupabaseClient } = await import('@/lib/supabase');
-      const supabase = createSupabaseClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
+      const { auth } = await import('@/lib/firebase');
+      const currentUser = auth.currentUser;
+      const token = currentUser ? await currentUser.getIdToken() : null;
       
       if (!token) {
         alert('Authentication required. Please log in.');

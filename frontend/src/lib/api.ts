@@ -1,49 +1,13 @@
-import { createSupabaseClient } from './supabase';
+import { auth } from './firebase';
 
 const API_BASE = '/api';
 let universitiesListInFlight: Promise<any[]> | null = null;
 let universitiesListCache: { data: any[]; expiresAt: number } | null = null;
 
 // ─── Cached Auth Token ──────────────────────────────────────────────
-// Stores the current access token so API calls don't need to call getSession() every time.
-// Updated by onAuthStateChange listener initialized once on app load.
+// Stores the current Firebase ID token so API calls don't need to call getIdToken() every time.
+// Updated by onAuthStateChanged listener in AuthProvider.
 let cachedAccessToken: string | null = null;
-let authListenerInitialized = false;
-
-/**
- * Initialize the Supabase onAuthStateChange listener once on app load.
- * This keeps cachedAccessToken in sync whenever Supabase rotates the token.
- * Should be called once from a top-level component (e.g., AuthProvider or layout).
- */
-export function initAuthTokenListener(): () => void {
-  if (typeof window === 'undefined') return () => {};
-  if (authListenerInitialized) return () => {};
-  
-  authListenerInitialized = true;
-  const supabase = createSupabaseClient();
-  
-  // Get initial token
-  supabase.auth.getSession().then(({ data: { session } }) => {
-    cachedAccessToken = session?.access_token || null;
-    // Resolve auth gate
-    isAuthReady = true;
-    authReadyResolve?.();
-  }).catch(() => {
-    cachedAccessToken = null;
-    isAuthReady = true;
-    authReadyResolve?.();
-  });
-  
-  // Listen for all auth state changes (login, logout, token refresh)
-  const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-    cachedAccessToken = session?.access_token || null;
-  });
-  
-  return () => {
-    subscription.unsubscribe();
-    authListenerInitialized = false;
-  };
-}
 
 /**
  * Get the current cached access token.
@@ -54,14 +18,14 @@ export function getCachedAccessToken(): string | null {
 }
 
 /**
- * Manually update the cached token (e.g., after a refresh).
+ * Manually update the cached token (e.g., after a refresh from Firebase).
  */
 export function setCachedAccessToken(token: string | null): void {
   cachedAccessToken = token;
 }
 
 // ─── Auth Ready Gate ────────────────────────────────────────────────
-// Ensures all API calls wait until the initial Supabase session check completes.
+// Ensures all API calls wait until the initial Firebase auth check completes.
 // This prevents race conditions where API calls fire before session is confirmed.
 let authReadyPromise: Promise<void> | null = null;
 let authReadyResolve: (() => void) | null = null;
@@ -80,8 +44,16 @@ function initAuthGate(): void {
     authReadyResolve = resolve;
   });
   
-  // Initialize the auth token listener which also resolves the gate
-  initAuthTokenListener();
+  // Firebase auth state is handled by AuthProvider which calls setCachedAccessToken
+  // and resolves the gate when ready
+}
+
+/**
+ * Mark auth as ready (called by AuthProvider after initial Firebase auth check)
+ */
+export function markAuthReady(): void {
+  isAuthReady = true;
+  authReadyResolve?.();
 }
 
 // Initialize on module load (client-side only)
@@ -125,16 +97,18 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
 
   let res = await doFetch(url, options, token);
 
-  // On 401 (not 429 or other errors), try refreshing the Supabase token and retry once
+  // On 401 (not 429 or other errors), try refreshing the Firebase token and retry once
   if (res.status === 401 && typeof window !== 'undefined' && !accessToken) {
     try {
-      const supabase = createSupabaseClient();
-      const { data: { session: refreshed } } = await supabase.auth.refreshSession();
-      if (refreshed?.access_token && refreshed.access_token !== token) {
-        // Update the cached token for future requests
-        cachedAccessToken = refreshed.access_token;
-        token = refreshed.access_token;
-        res = await doFetch(url, options, token);
+      const currentUser = auth.currentUser;
+      if (currentUser) {
+        const newToken = await currentUser.getIdToken(true); // Force refresh
+        if (newToken && newToken !== token) {
+          // Update the cached token for future requests
+          cachedAccessToken = newToken;
+          token = newToken;
+          res = await doFetch(url, options, token);
+        }
       }
     } catch {
       // Refresh failed — surface original 401
@@ -495,9 +469,7 @@ export const api = {
   // Assignment Generator — calls backend directly to bypass Next.js proxy timeout
   assignment: {
     getQuestions: async (subject: string, topic: string, templateType: string) => {
-      const supabase = createSupabaseClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
+      const token = cachedAccessToken;
       const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
       const res = await fetch(`${backendUrl}/api/assignment/questions`, {
         method: 'POST',
@@ -529,9 +501,7 @@ export const api = {
       questionAnswers: string;
       deadline?: string;
     }) => {
-      const supabase = createSupabaseClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
+      const token = cachedAccessToken;
       const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 180_000);
