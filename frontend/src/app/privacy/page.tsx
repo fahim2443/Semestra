@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
           <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200 mb-3">3. How We Use Your Information</h2>
           <ul className="list-disc list-inside space-y-2 text-surface-600 dark:text-surface-400">
             <li>To provide, maintain, and improve the Semestra platform and its features.</li>
-            <li>To authenticate your identity and manage your account securely via Supabase Auth.</li>
+            <li>To authenticate your identity and manage your account securely via Firebase Auth.</li>
             <li>To associate uploaded materials with your university and academic profile.</li>
             <li>To calculate your contribution score and display it on leaderboards.</li>
             <li>To send transactional emails (e.g., email verification, password reset) — we do not send marketing emails.</li>
@@ -64,7 +64,7 @@ export default function PrivacyPolicyPage() {
           </p>
           <ul className="list-disc list-inside space-y-2 text-surface-600 dark:text-surface-400">
             <li><strong>Within the platform</strong> — your display name, university, and contribution score are visible to other users. Uploaded materials are visible to members of your university group (or publicly, depending on your university&apos;s visibility setting).</li>
-            <li><strong>Service providers</strong> — we use Supabase (database and authentication) and Cloudflare R2 / similar object storage (file storage). These providers process data on our behalf under confidentiality agreements.</li>
+            <li><strong>Service providers</strong> — we use Firebase (authentication), PostgreSQL (database), and Cloudflare R2 / similar object storage (file storage). These providers process data on our behalf under confidentiality agreements.</li>
             <li><strong>Legal obligations</strong> — if required by law, court order, or governmental authority, we may disclose information to comply with legal requirements.</li>
             <li><strong>Business transfers</strong> — in the event of a merger, acquisition, or sale of assets, user data may be transferred as part of that transaction, with prior notice to users.</li>
           </ul>
@@ -86,7 +86,7 @@ export default function PrivacyPolicyPage() {
             Semestra uses browser local storage and session cookies strictly for:
           </p>
           <ul className="list-disc list-inside space-y-2 text-surface-600 dark:text-surface-400 mt-2">
-            <li>Storing your authentication session (Supabase JWT token).</li>
+            <li>Storing your authentication session (Firebase token).</li>
             <li>Remembering your UI preferences (dark/light theme, sidebar state).</li>
           </ul>
           <p className="text-surface-600 dark:text-surface-400 leading-relaxed mt-3">
@@ -98,7 +98,7 @@ export default function PrivacyPolicyPage() {
         <section>
           <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200 mb-3">7. Security</h2>
           <p className="text-surface-600 dark:text-surface-400 leading-relaxed">
-            We implement industry-standard security measures including HTTPS encryption, secure authentication via Supabase,
+            We implement industry-standard security measures including HTTPS encryption, secure authentication via Firebase,
             server-side rate limiting, CORS policies, and input validation. However, no method of transmission over the
             internet is 100% secure. We encourage you to use a strong, unique password and to log out from shared devices.
           </p>

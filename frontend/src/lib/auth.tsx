@@ -18,7 +18,7 @@ import {
 import { api, setCachedAccessToken, markAuthReady } from '@/lib/api';
 import { User } from '@/types';
 
-// Firebase session type (mirrors what we need from the old Supabase Session)
+// Firebase session type
 interface FirebaseSession {
   access_token: string;
   user: FirebaseUser;

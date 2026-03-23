@@ -103,7 +103,7 @@ function CreateGroupForm() {
     setError('');
 
     try {
-      // Step 1: If not logged in, register with Supabase first
+      // Step 1: If not logged in, register with Firebase first
       if (!isLoggedIn) {
         await register(email, password, displayName.trim());
       }

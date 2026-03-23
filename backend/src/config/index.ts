@@ -13,13 +13,6 @@ export const config = {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
 
-  // Supabase config kept for database access only (auth moved to Firebase)
-  supabase: {
-    url: process.env.SUPABASE_URL || '',
-    anonKey: process.env.SUPABASE_ANON_KEY || '',
-    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
-  },
-
   firebase: {
     projectId: process.env.FIREBASE_PROJECT_ID || '',
     // Service account key is loaded from FIREBASE_SERVICE_ACCOUNT_KEY env var in firebase.ts

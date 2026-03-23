@@ -127,7 +127,7 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
 }
 
 export const api = {
-  // Auth (mostly handled by Supabase now, backend only has check-domain and profile)
+  // Auth (handled by Firebase, backend has check-domain and profile)
   auth: {
     getProfile: (accessToken?: string) => request<any>('/auth/profile', {}, accessToken),
     checkDomain: (domain: string) =>

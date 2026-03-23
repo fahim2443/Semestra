@@ -19,8 +19,8 @@ export default function ResetPasswordPage() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    // Supabase will auto-exchange the token from the URL hash/fragment
-    // and set up the session. We wait until session is available.
+    // Firebase handles password reset via email link.
+    // We wait until session is available.
     if (session) {
       setReady(true);
     }
