@@ -112,6 +112,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    // Clean up OAuth params from URL after auth completes
+    const cleanupOAuthParams = () => {
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        const hasOAuthParams = url.searchParams.has('code') || 
+                               url.searchParams.has('state') ||
+                               url.searchParams.has('verified');
+        if (hasOAuthParams) {
+          url.searchParams.delete('code');
+          url.searchParams.delete('state');
+          url.searchParams.delete('verified');
+          window.history.replaceState({}, document.title, url.pathname + url.search);
+        }
+      }
+    };
+
     // Listen for Firebase auth state changes
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUser(fbUser);
@@ -123,6 +139,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setSession(newSession);
           setCachedAccessToken(token);
           await loadProfile(token);
+          // Clean up URL after successful auth
+          cleanupOAuthParams();
         } catch (err) {
           console.error('Error getting Firebase token:', err);
           setSession(null);
