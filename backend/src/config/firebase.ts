@@ -1,30 +1,17 @@
 import * as admin from 'firebase-admin';
 
 // Initialize Firebase Admin SDK
-// Uses FIREBASE_SERVICE_ACCOUNT_KEY env var or application default credentials
+// Requires FIREBASE_SERVICE_ACCOUNT_KEY env var with valid JSON
 if (!admin.apps.length) {
-  let serviceAccount: admin.ServiceAccount | undefined;
-  
-  if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
-    try {
-      serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
-    } catch (err) {
-      console.error('Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:', err);
-      console.error('Make sure the env var contains valid JSON on a single line');
-    }
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT_KEY environment variable is not set');
   }
 
-  try {
-    admin.initializeApp({
-      credential: serviceAccount
-        ? admin.credential.cert(serviceAccount)
-        : admin.credential.applicationDefault(),
-      projectId: process.env.FIREBASE_PROJECT_ID,
-    });
-  } catch (err) {
-    console.error('Failed to initialize Firebase Admin SDK:', err);
-    // Don't throw - let the app start but auth will fail gracefully
-  }
+  const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY || '{}');
+  
+  admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount),
+  });
 }
 
 export const firebaseAdmin = admin;
