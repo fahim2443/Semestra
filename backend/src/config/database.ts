@@ -7,9 +7,17 @@ const prisma =
   globalForPrisma.prisma ||
   new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
+    datasources: {
+      db: {
+        url: process.env.DATABASE_URL,
+      },
+    },
   });
 
+// Keep singleton in development to prevent connection exhaustion on hot reload
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+// Also keep singleton in production to prevent multiple instances
+globalForPrisma.prisma = prisma;
 
 // Middleware: log slow queries and handle connection errors
 prisma.$use(async (params, next) => {
