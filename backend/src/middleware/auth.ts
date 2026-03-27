@@ -127,11 +127,14 @@ const setCachedUser = (token: string, user: FirebaseAuthUser): void => {
 const resolveFirebaseUser = async (token: string): Promise<{ user: FirebaseAuthUser | null; error?: any }> => {
   const cached = getFreshCachedUser(token);
   if (cached) {
+    console.log('[Auth] Using cached user:', cached.email);
     return { user: cached };
   }
 
   try {
+    console.log('[Auth] Verifying token with Firebase Admin SDK...');
     const decodedToken = await firebaseAuth.verifyIdToken(token);
+    console.log('[Auth] Token verified successfully for:', decodedToken.email);
     const user: FirebaseAuthUser = {
       uid: decodedToken.uid,
       email: decodedToken.email,
@@ -141,6 +144,7 @@ const resolveFirebaseUser = async (token: string): Promise<{ user: FirebaseAuthU
     setCachedUser(token, user);
     return { user };
   } catch (error: any) {
+    console.error('[Auth] Firebase verifyIdToken failed:', error?.code, error?.message);
     // If Firebase is temporarily unavailable, use recent stale cache as fallback.
     if (!isAuthError(error)) {
       const stale = getStaleCachedUser(token);
@@ -277,19 +281,22 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
   try {
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
+      console.log('[Auth] No Bearer token in Authorization header');
       res.status(401).json({ error: 'Authentication required', retryable: false });
       return;
     }
 
     const token = authHeader.split(' ')[1];
+    console.log('[Auth] Token received, length:', token?.length, 'prefix:', token?.substring(0, 20) + '...');
 
     const { user: firebaseUser, error } = await resolveFirebaseUser(token);
     if (!firebaseUser) {
       if (error && !isAuthError(error)) {
-        console.error('Auth middleware token validation unavailable:', error?.message || error);
+        console.error('[Auth] Token validation unavailable:', error?.message || error);
         res.status(503).json({ error: 'Service temporarily unavailable', retryable: true });
         return;
       }
+      console.log('[Auth] Token invalid or expired. Error:', error?.message || error?.code || 'unknown');
       res.status(401).json({ error: 'Invalid or expired token', retryable: false });
       return;
     }
