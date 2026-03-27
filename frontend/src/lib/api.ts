@@ -83,6 +83,41 @@ async function doFetch(url: string, options: RequestInit, token?: string): Promi
   return fetch(`${API_BASE}${url}`, { ...options, headers });
 }
 
+// Retry with exponential backoff for 502/503/504 errors
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit,
+  token?: string,
+  maxRetries = 3
+): Promise<Response> {
+  let lastError: Error | null = null;
+  
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      const res = await doFetch(url, options, token);
+      
+      // Retry on 502, 503, 504 (gateway/server errors)
+      if (res.status >= 502 && res.status <= 504 && attempt < maxRetries - 1) {
+        const delay = Math.min(1000 * Math.pow(2, attempt), 4000); // 1s, 2s, 4s
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+      
+      return res;
+    } catch (error: any) {
+      lastError = error;
+      // Network error - retry
+      if (attempt < maxRetries - 1) {
+        const delay = Math.min(1000 * Math.pow(2, attempt), 4000);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+    }
+  }
+  
+  throw lastError || new Error('Request failed after retries');
+}
+
 async function request<T>(url: string, options: RequestInit = {}, accessToken?: string): Promise<T> {
   // Wait for initial auth check to complete before making any API calls
   // This prevents race conditions where requests fire before session is confirmed
@@ -96,7 +131,8 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
     token = cachedAccessToken || undefined;
   }
 
-  let res = await doFetch(url, options, token);
+  // Use retry logic for resilience against 502/503/504 errors
+  let res = await fetchWithRetry(url, options, token);
 
   // On 401 (not 429 or other errors), try refreshing the Firebase token and retry once
   if (res.status === 401 && typeof window !== 'undefined' && !accessToken) {
@@ -108,7 +144,7 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
           // Update the cached token for future requests
           cachedAccessToken = newToken;
           token = newToken;
-          res = await doFetch(url, options, token);
+          res = await fetchWithRetry(url, options, token);
         }
       }
     } catch {
