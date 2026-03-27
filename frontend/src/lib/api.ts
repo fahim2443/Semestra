@@ -90,9 +90,22 @@ async function request<T>(url: string, options: RequestInit = {}, accessToken?: 
 
   let token = accessToken;
 
-  // If no token provided, use the cached token (updated by onAuthStateChange listener)
+  // If no token provided, try to get a fresh token from Firebase
+  // This ensures we always have the latest token, not a stale cached one
   if (!token && typeof window !== 'undefined') {
-    token = cachedAccessToken || undefined;
+    const currentUser = auth.currentUser;
+    if (currentUser) {
+      try {
+        token = await currentUser.getIdToken();
+        // Update cache with fresh token
+        cachedAccessToken = token;
+      } catch {
+        // Fall back to cached token if getIdToken fails
+        token = cachedAccessToken || undefined;
+      }
+    } else {
+      token = cachedAccessToken || undefined;
+    }
   }
 
   let res = await doFetch(url, options, token);
