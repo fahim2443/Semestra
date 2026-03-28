@@ -153,7 +153,7 @@ export default function Sidebar() {
             <NavItem href="/leaderboard" icon={Trophy} label="Leaderboard" expanded={isExpanded} active={isActive('/leaderboard')} onClick={() => setOpen(false)} />
           )}
           {user && (
-            <NavItem href="/assignment" icon={PenTool} label="Assignment AI" expanded={isExpanded} active={isActive('/assignment')} onClick={() => setOpen(false)} newTab />
+            <NavItem href="/assignment" icon={PenTool} label="Assignment AI" expanded={isExpanded} active={isActive('/assignment')} onClick={() => setOpen(false)} />
           )}
           {user?.role === 'ADMIN' && (
             <NavItem href="/admin" icon={Shield} label="Admin Panel" expanded={isExpanded} active={isActive('/admin')} onClick={() => setOpen(false)} />
