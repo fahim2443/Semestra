@@ -25,6 +25,21 @@ const nextConfig = {
       ];
     },
   }),
+
+  // Headers to fix Firebase OAuth popup issues
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin-allow-popups',
+          },
+        ],
+      },
+    ];
+  },
 };
 
 module.exports = nextConfig;
