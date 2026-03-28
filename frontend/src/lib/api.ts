@@ -503,26 +503,13 @@ export const api = {
       }),
   },
 
-  // Assignment Generator — calls backend directly to bypass Next.js proxy timeout
+  // Assignment Generator — uses standard API client with retry logic
   assignment: {
     getQuestions: async (subject: string, topic: string, templateType: string) => {
-      const token = cachedAccessToken;
-      const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-      const res = await fetch(`${backendUrl}/api/assignment/questions`, {
+      return request<{ questions: string[] }>('/assignment/questions', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
         body: JSON.stringify({ subject, topic, templateType }),
       });
-      if (!res.ok) {
-        const error = await res.json().catch(() => ({ error: 'Request failed' }));
-        const err: any = new Error(error.message || error.error || `HTTP ${res.status}`);
-        err.status = res.status;
-        throw err;
-      }
-      return res.json() as Promise<{ questions: string[] }>;
     },
 
     generate: async (data: {
@@ -538,20 +525,20 @@ export const api = {
       questionAnswers: string;
       deadline?: string;
     }) => {
-      const token = cachedAccessToken;
-      const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+      // Use longer timeout for AI generation (3 minutes)
+      await waitForAuthReady();
+      const token = cachedAccessToken || undefined;
+      
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 180_000);
+      
       try {
-        const res = await fetch(`${backendUrl}/api/assignment/generate`, {
+        const res = await fetchWithRetry('/assignment/generate', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
           body: JSON.stringify(data),
           signal: controller.signal,
-        });
+        }, token, 2); // Only 2 retries for long operations
+        
         if (!res.ok) {
           const error = await res.json().catch(() => ({ error: 'Request failed' }));
           const err: any = new Error(error.message || error.error || `HTTP ${res.status}`);
