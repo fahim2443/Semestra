@@ -67,7 +67,7 @@ function setCachedHierarchy(slug: string, data: any[], uniId: string) {
 }
 
 // ─── Fetch with timeout ──────────────────────────────────────────────
-const FETCH_TIMEOUT_MS = 8_000;
+const FETCH_TIMEOUT_MS = 15_000; // Increased for slow database connections
 
 function withTimeout<T>(promise: Promise<T>, ms = FETCH_TIMEOUT_MS): Promise<T> {
   return new Promise<T>((resolve, reject) => {
