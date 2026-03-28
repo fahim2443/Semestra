@@ -10,6 +10,8 @@ import {
   onAuthStateChanged,
   googleProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   sendPasswordResetEmail,
   firebaseUpdatePassword,
   updateProfile,
@@ -128,6 +130,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    // Handle redirect result from Google OAuth
+    getRedirectResult(auth).catch((error) => {
+      console.error('Google redirect error:', error);
+    });
+
     // Listen for Firebase auth state changes
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUser(fbUser);
@@ -191,7 +198,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginWithGoogle = async () => {
     try {
-      await signInWithPopup(auth, googleProvider);
+      // Use redirect instead of popup to avoid COOP issues
+      await signInWithRedirect(auth, googleProvider);
     } catch (error: any) {
       if (error.code === 'auth/popup-closed-by-user') {
         throw new Error('Sign-in popup was closed. Please try again.');
