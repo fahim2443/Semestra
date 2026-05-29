@@ -1,115 +1,140 @@
-import { v4 as uuidv4 } from 'uuid';
 import path from 'path';
-import {
-  S3Client,
-  PutObjectCommand,
-  DeleteObjectCommand,
-  CreateBucketCommand,
-  HeadBucketCommand,
-} from '@aws-sdk/client-s3';
+import FormData from 'form-data';
 import { config } from '../config';
 
-const BUCKET = config.r2.bucketName;
-
-// S3-compatible client pointing to Cloudflare R2
-const s3 = new S3Client({
-  region: 'auto',
-  endpoint: `https://${config.r2.accountId}.r2.cloudflarestorage.com`,
-  credentials: {
-    accessKeyId: config.r2.accessKeyId,
-    secretAccessKey: config.r2.secretAccessKey,
-  },
-});
+const STORAGE_URL = config.storage.url;
+const STORAGE_SECRET = config.storage.secret;
 
 /**
- * Ensure the R2 bucket exists, creating it if necessary.
+ * Ensure storage server is configured.
  * Called once on server startup.
  */
 export async function ensureBucket(): Promise<void> {
-  try {
-    await s3.send(new HeadBucketCommand({ Bucket: BUCKET }));
-    console.log(`R2 bucket "${BUCKET}" exists`);
-  } catch (err: any) {
-    if (err.name === 'NotFound' || err.$metadata?.httpStatusCode === 404) {
-      console.log(`Creating R2 bucket "${BUCKET}"...`);
-      await s3.send(new CreateBucketCommand({ Bucket: BUCKET }));
-      console.log(`R2 bucket "${BUCKET}" created`);
-    } else {
-      console.error('Error checking R2 bucket:', err.message);
-      throw err;
-    }
+  if (!STORAGE_URL) {
+    console.warn('⚠️  STORAGE_URL not configured. File uploads will fail.');
+    return;
   }
+  if (!STORAGE_SECRET) {
+    console.warn('⚠️  STORAGE_SECRET not configured. File operations may fail.');
+    return;
+  }
+  console.log(`✅ Self-hosted storage configured: ${STORAGE_URL}`);
 }
 
 /**
  * Build the public URL for a stored file.
- * Uses custom public URL if set, otherwise falls back to the R2 dev URL.
+ * Returns direct URL to storage server.
  */
-function getPublicUrl(storagePath: string): string {
-  if (config.r2.publicUrl) {
-    return `${config.r2.publicUrl}/${storagePath}`;
-  }
-  // Fallback: serve through our own backend proxy endpoint
-  return `/api/files/${storagePath}`;
+function getPublicUrl(filename: string): string {
+  return `${STORAGE_URL}/files/${filename}`;
 }
 
 /**
- * Upload a file to Cloudflare R2.
+ * Upload a file to the self-hosted storage server.
  * Returns the public URL of the uploaded file.
  */
 export async function uploadToStorage(
   file: Express.Multer.File
 ): Promise<{ publicUrl: string; storagePath: string }> {
-  const ext = path.extname(file.originalname);
-  const storagePath = `${uuidv4()}${ext}`;
+  if (!STORAGE_URL || !STORAGE_SECRET) {
+    throw new Error('Storage server not configured. Check STORAGE_URL and STORAGE_SECRET env vars.');
+  }
 
-  await s3.send(
-    new PutObjectCommand({
-      Bucket: BUCKET,
-      Key: storagePath,
-      Body: file.buffer,
-      ContentType: file.mimetype,
-    })
-  );
+  const ext = path.extname(file.originalname);
+  const originalName = path.basename(file.originalname, ext);
+  
+  // Create form data with the file
+  const formData = new FormData();
+  formData.append('file', file.buffer, {
+    filename: file.originalname,
+    contentType: file.mimetype,
+  });
+
+  // Upload to storage server
+  const uploadUrl = `${STORAGE_URL}/upload`;
+  const response = await fetch(uploadUrl, {
+    method: 'POST',
+    headers: {
+      'x-storage-secret': STORAGE_SECRET,
+      ...formData.getHeaders(),
+    },
+    body: formData as any,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => 'Unknown error');
+    throw new Error(`Storage upload failed: ${response.status} ${response.statusText} - ${errorText}`);
+  }
+
+  const result = await response.json() as { filename?: string };
+  
+  // The storage server returns { filename: string }
+  const storagePath = result.filename;
+  if (!storagePath) {
+    throw new Error('Storage server did not return a filename');
+  }
 
   const publicUrl = getPublicUrl(storagePath);
   return { publicUrl, storagePath };
 }
 
 /**
- * Delete a file from Cloudflare R2.
+ * Delete a file from the self-hosted storage server.
  */
 export async function deleteFromStorage(fileUrl: string): Promise<void> {
-  const storagePath = extractStoragePath(fileUrl);
-  if (!storagePath) return;
+  const filename = extractFilename(fileUrl);
+  if (!filename) {
+    console.warn(`Could not extract filename from URL: ${fileUrl}`);
+    return;
+  }
+
+  if (!STORAGE_URL || !STORAGE_SECRET) {
+    console.warn('Storage server not configured, skipping delete');
+    return;
+  }
 
   try {
-    await s3.send(
-      new DeleteObjectCommand({
-        Bucket: BUCKET,
-        Key: storagePath,
-      })
-    );
+    const deleteUrl = `${STORAGE_URL}/files/${filename}`;
+    const response = await fetch(deleteUrl, {
+      method: 'DELETE',
+      headers: {
+        'x-storage-secret': STORAGE_SECRET,
+      },
+    });
+
+    if (!response.ok && response.status !== 404) {
+      // 404 is fine - file already deleted
+      const errorText = await response.text().catch(() => 'Unknown error');
+      console.error(`Storage delete failed for ${filename}:`, response.status, errorText);
+    }
   } catch (err: any) {
-    console.error(`R2 delete failed for ${storagePath}:`, err.message);
+    console.error(`Storage delete error for ${filename}:`, err.message);
   }
 }
 
 /**
- * Extract the storage path (object key) from a URL.
+ * Extract the filename from a URL.
+ * Handles various URL formats including legacy formats.
  */
-function extractStoragePath(fileUrl: string): string | null {
+function extractFilename(fileUrl: string): string | null {
   if (!fileUrl) return null;
 
   // Legacy local path
-  if (fileUrl.startsWith('/uploads/')) return null;
+  if (fileUrl.startsWith('/uploads/')) {
+    return fileUrl.replace('/uploads/', '');
+  }
 
-  // Our proxy endpoint: /api/files/<key>
+  // Our old proxy endpoint: /api/files/<key>
   if (fileUrl.startsWith('/api/files/')) {
     return fileUrl.replace('/api/files/', '');
   }
 
-  // R2 public URL: https://<custom-domain>/<key> or https://pub-<hash>.r2.dev/<key>
+  // Self-hosted storage: STORAGE_URL/files/<filename>
+  if (STORAGE_URL && fileUrl.startsWith(`${STORAGE_URL}/files/`)) {
+    return fileUrl.replace(`${STORAGE_URL}/files/`, '');
+  }
+
+  // R2 public URL: https://<custom-domain>/<key>
   if (config.r2.publicUrl && fileUrl.startsWith(config.r2.publicUrl)) {
     return fileUrl.replace(`${config.r2.publicUrl}/`, '');
   }
@@ -121,15 +146,24 @@ function extractStoragePath(fileUrl: string): string | null {
     return fileUrl.substring(idx + supabaseMarker.length);
   }
 
-  // Fallback: just the filename
-  return fileUrl.split('/').pop() || null;
+  // Generic URL: extract last path segment
+  try {
+    const url = new URL(fileUrl);
+    const pathname = url.pathname;
+    const segments = pathname.split('/').filter(Boolean);
+    return segments[segments.length - 1] || null;
+  } catch {
+    // Not a valid URL, try splitting by /
+    return fileUrl.split('/').pop() || null;
+  }
 }
 
 /**
- * Get the S3 client (for proxy endpoint or migration scripts).
+ * Get storage server health/status (for proxy endpoint).
+ * Now just returns the storage URL since files are served directly.
  */
-export function getS3Client() {
-  return s3;
+export function getStorageBaseUrl(): string {
+  return STORAGE_URL;
 }
 
-export const storageService = { uploadToStorage, deleteFromStorage, ensureBucket, getS3Client };
+export const storageService = { uploadToStorage, deleteFromStorage, ensureBucket, getStorageBaseUrl };

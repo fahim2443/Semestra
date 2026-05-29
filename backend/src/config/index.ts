@@ -31,6 +31,12 @@ export const config = {
     publicUrl: process.env.R2_PUBLIC_URL || '', // Set after enabling public access
   },
 
+  // Self-hosted storage server (replaces R2)
+  storage: {
+    url: process.env.STORAGE_URL || '',
+    secret: process.env.STORAGE_SECRET || '',
+  },
+
   scoring: {
     uploadWeight: parseFloat(process.env.SCORE_WEIGHT_UPLOAD || '10'),
     upvoteWeight: parseFloat(process.env.SCORE_WEIGHT_UPVOTE || '2'),

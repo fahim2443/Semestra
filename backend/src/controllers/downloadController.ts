@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
-import { getS3Client } from '../services/storageService';
+import { getStorageBaseUrl } from '../services/storageService';
 import archiver from 'archiver';
 import { config } from '../config';
 
@@ -199,7 +199,10 @@ async function streamZipArchive(res: Response, entity: any, type: 'major' | 'sem
 
   archive.pipe(res);
 
-  const s3 = getS3Client();
+  const storageUrl = getStorageBaseUrl();
+  if (!storageUrl) {
+    throw new AppError('Storage server not configured', 503);
+  }
 
   try {
     if (type === 'major') {
@@ -209,7 +212,7 @@ async function streamZipArchive(res: Response, entity: any, type: 'major' | 'sem
           const folderPath = `${entity.name}/${sem.name}/${subj.code} ${subj.name}`;
           
           for (const mat of subj.materials || []) {
-            await addFileToArchive(archive, s3, mat, folderPath);
+            await addFileToArchive(archive, storageUrl, mat, folderPath);
           }
         }
       }
@@ -219,13 +222,13 @@ async function streamZipArchive(res: Response, entity: any, type: 'major' | 'sem
         const folderPath = `${entity.major.name}/${entity.name}/${subj.code} ${subj.name}`;
         
         for (const mat of subj.materials || []) {
-          await addFileToArchive(archive, s3, mat, folderPath);
+          await addFileToArchive(archive, storageUrl, mat, folderPath);
         }
       }
     } else if (type === 'subject') {
       // subject → materials (flat, no folders)
       for (const mat of entity.materials || []) {
-        await addFileToArchive(archive, s3, mat, entity.code + ' ' + entity.name);
+        await addFileToArchive(archive, storageUrl, mat, entity.code + ' ' + entity.name);
       }
     }
 
@@ -240,60 +243,85 @@ async function streamZipArchive(res: Response, entity: any, type: 'major' | 'sem
 
 /**
  * Add a single material file to the archive.
- * Downloads from R2 and adds to the archive with sanitized filename.
+ * Downloads from self-hosted storage server and adds to the archive.
  */
 async function addFileToArchive(
   archive: archiver.Archiver,
-  s3Client: any,
+  storageUrl: string,
   material: { title: string; fileUrl: string; originalFileName: string },
   folderPath: string
 ): Promise<void> {
   try {
-    const keyCandidates = extractStorageKeyCandidates(material.fileUrl);
-    if (keyCandidates.length === 0) {
-      console.warn(`Could not extract storage path from ${material.fileUrl}`);
+    const filename = extractFilenameFromUrl(material.fileUrl);
+    if (!filename) {
+      console.warn(`Could not extract filename from URL: ${material.fileUrl}`);
       return;
     }
 
-    const { GetObjectCommand } = await import('@aws-sdk/client-s3');
-    let result: any = null;
-    let resolvedKey: string | null = null;
-    let lastError: any = null;
+    // Fetch file from storage server
+    const fileUrl = `${storageUrl}/files/${filename}`;
+    const response = await fetch(fileUrl);
 
-    for (const key of keyCandidates) {
-      try {
-        result = await s3Client.send(
-          new GetObjectCommand({
-            Bucket: config.r2.bucketName,
-            Key: key,
-          })
-        );
-        resolvedKey = key;
-        break;
-      } catch (err) {
-        lastError = err;
-      }
-    }
-
-    if (!result || !resolvedKey) {
-      console.error(`Failed to resolve storage key for material ${material.title}`, {
+    if (!response.ok) {
+      console.error(`Failed to fetch file for material ${material.title}`, {
         fileUrl: material.fileUrl,
-        bucket: config.r2.bucketName,
-        keyCandidates,
-        errorName: lastError?.name || lastError?.Code || lastError?.code,
-        errorStatus: lastError?.$metadata?.httpStatusCode,
-        errorMessage: lastError?.message,
+        storageUrl,
+        filename,
+        status: response.status,
+        statusText: response.statusText,
       });
       return;
     }
 
+    const fileBuffer = Buffer.from(await response.arrayBuffer());
+
     const sanitizedFilename = sanitizeFilename(material.originalFileName || material.title);
     const archivePath = `${folderPath}/${sanitizedFilename}`;
 
-    archive.append(result.Body as any, { name: archivePath });
+    archive.append(fileBuffer, { name: archivePath });
   } catch (err) {
     console.error(`Failed to add material ${material.title} to archive:`, err);
     // Continue with next file
+  }
+}
+
+/**
+ * Extract filename from a URL (handles various formats).
+ */
+function extractFilenameFromUrl(fileUrl: string): string | null {
+  if (!fileUrl) return null;
+
+  // Self-hosted storage URL: STORAGE_URL/files/<filename>
+  const storageUrl = getStorageBaseUrl();
+  if (storageUrl && fileUrl.startsWith(`${storageUrl}/files/`)) {
+    return fileUrl.replace(`${storageUrl}/files/`, '');
+  }
+
+  // Old proxy endpoint: /api/files/<filename>
+  if (fileUrl.startsWith('/api/files/')) {
+    return fileUrl.replace('/api/files/', '');
+  }
+
+  // R2 public URL: https://<custom-domain>/<key>
+  if (config.r2.publicUrl && fileUrl.startsWith(config.r2.publicUrl)) {
+    return fileUrl.replace(`${config.r2.publicUrl}/`, '');
+  }
+
+  // Legacy Supabase URL
+  const supabaseMarker = '/storage/v1/object/public/materials/';
+  const idx = fileUrl.indexOf(supabaseMarker);
+  if (idx !== -1) {
+    return fileUrl.substring(idx + supabaseMarker.length);
+  }
+
+  // Generic URL: extract last path segment
+  try {
+    const url = new URL(fileUrl);
+    const pathname = url.pathname;
+    const segments = pathname.split('/').filter(Boolean);
+    return segments[segments.length - 1] || null;
+  } catch {
+    return fileUrl.split('/').pop() || null;
   }
 }
 
