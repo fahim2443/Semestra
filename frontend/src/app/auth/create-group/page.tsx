@@ -27,7 +27,7 @@ function CreateGroupForm() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const [email] = useState(effectiveEmail);
+  // Use effectiveEmail directly so it stays in sync with session/query params
   const [displayName, setDisplayName] = useState(prefillName || session?.user?.displayName || '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -105,7 +105,7 @@ function CreateGroupForm() {
     try {
       // Step 1: If not logged in, register with Firebase first
       if (!isLoggedIn) {
-        await register(email, password, displayName.trim());
+        await register(effectiveEmail, password, displayName.trim());
       }
 
       // Step 2: Create the university group via backend
@@ -117,7 +117,7 @@ function CreateGroupForm() {
 
       // If user just registered, they need to verify email
       if (!isLoggedIn) {
-        router.push(`/auth/verify?email=${encodeURIComponent(email)}`);
+        router.push(`/auth/verify?email=${encodeURIComponent(effectiveEmail)}`);
       } else {
         router.push('/');
       }
@@ -322,7 +322,7 @@ function CreateGroupForm() {
             <input
               type="email"
               className="input-field bg-gray-50 dark:bg-surface-800 cursor-not-allowed"
-              value={email}
+              value={effectiveEmail}
               disabled
             />
             <p className="text-xs text-gray-400 dark:text-surface-500 mt-1">

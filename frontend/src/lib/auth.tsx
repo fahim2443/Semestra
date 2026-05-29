@@ -34,7 +34,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<{ session: any }>;
-  logout: () => void;
+  logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -101,6 +101,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.warn('Profile load transient error, keeping existing session:', err?.status);
           return;
         }
+        // Persistent auth failure — clear session so useRequireAuth redirects properly
+        setSession(null);
+        setCachedAccessToken(null);
         setUser(null);
       }
     })();
@@ -218,7 +221,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Get the token for the new session
       const token = await newUser.getIdToken();
       
-      return { session: { access_token: token, user: newUser } };
+      // Immediately update state so subsequent API calls are authenticated
+      const newSession: FirebaseSession = { access_token: token, user: newUser };
+      setSession(newSession);
+      setFirebaseUser(newUser);
+      setCachedAccessToken(token);
+      await loadProfile(token);
+      
+      return { session: newSession };
     } catch (error: any) {
       if (error.code === 'auth/email-already-in-use') {
         throw new Error('An account with this email already exists.');
